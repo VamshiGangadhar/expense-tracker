@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import Link from "next/link";
 import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
 
@@ -207,49 +206,6 @@ export default function SavingsTracker() {
   return (
     <div className="min-h-screen bg-gray-100 p-4">
       <div className="max-w-7xl mx-auto">
-        {/* Navigation Tabs */}
-        <div className="mb-6">
-          <div className="flex flex-wrap gap-2 bg-white p-2 rounded-lg shadow-sm">
-            <Link href="/">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                📊 Expenses
-              </Button>
-            </Link>
-            <Link href="/emi">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                💳 EMI Tracker
-              </Button>
-            </Link>
-            <Link href="/savings">
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white">
-                💰 Savings
-              </Button>
-            </Link>
-            <Link href="/lending">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                🤝 Lending
-              </Button>
-            </Link>
-            <Link href="/monthly-sheet">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                📅 Monthly Sheet
-              </Button>
-            </Link>
-          </div>
-        </div>
-
         <h1 className="text-4xl font-bold mb-8 text-center text-gray-800">
           💰 Savings Tracker
         </h1>

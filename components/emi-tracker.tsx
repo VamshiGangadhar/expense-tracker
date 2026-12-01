@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/table";
 import { Plus, Check, X, Clock, AlertCircle } from "lucide-react";
 import axios from "axios";
-import Link from "next/link";
 
 const API_BASE_URL =
   process.env.NODE_ENV === "production"
@@ -61,6 +60,7 @@ export function EMITracker() {
   const [summary, setSummary] = useState<EMISummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [selectedEMI, setSelectedEMI] = useState<string | null>(null);
 
   // Form state
@@ -76,8 +76,7 @@ export function EMITracker() {
   });
 
   useEffect(() => {
-    fetchEMIs();
-    fetchSummary();
+    Promise.all([fetchEMIs(), fetchSummary()]).finally(() => setLoading(false));
   }, []);
 
   const fetchEMIs = async () => {
@@ -101,8 +100,6 @@ export function EMITracker() {
       setSummary(response.data.data);
     } catch (error) {
       console.error("Error fetching summary:", error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -220,6 +217,11 @@ export function EMITracker() {
     return !isPaid && new Date(dueDate) < new Date();
   };
 
+  const completedIds = new Set(emis
+    .filter(({ installments }) => installments.length > 0 && installments.every(({ isPaid }) => isPaid))
+    .map(({ _id }) => _id));
+  const visibleEMIs = showCompleted ? emis : emis.filter(({ _id }) => !completedIds.has(_id));
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -230,59 +232,25 @@ export function EMITracker() {
 
   return (
     <div className="container mx-auto p-4 space-y-6">
-      {/* Navigation Tabs */}
-      <div className="mb-6">
-        <div className="flex flex-wrap gap-2 bg-white p-2 rounded-lg shadow-sm">
-          <Link href="/">
-            <Button
-              variant="outline"
-              className="border-blue-200 hover:bg-blue-50"
-            >
-              📊 Expenses
-            </Button>
-          </Link>
-          <Link href="/emi">
-            <Button className="bg-blue-600 hover:bg-blue-700 text-white">
-              💳 EMI Tracker
-            </Button>
-          </Link>
-          <Link href="/savings">
-            <Button
-              variant="outline"
-              className="border-blue-200 hover:bg-blue-50"
-            >
-              💰 Savings
-            </Button>
-          </Link>
-          <Link href="/lending">
-            <Button
-              variant="outline"
-              className="border-blue-200 hover:bg-blue-50"
-            >
-              🤝 Lending
-            </Button>
-          </Link>
-          <Link href="/monthly-sheet">
-            <Button
-              variant="outline"
-              className="border-blue-200 hover:bg-blue-50"
-            >
-              📅 Monthly Sheet
-            </Button>
-          </Link>
-        </div>
-      </div>
-
       {/* Header with Add EMI Button */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h1 className="text-3xl font-bold text-gray-900">EMI Tracker</h1>
-        <Button
-          onClick={scrollToAddEMI}
-          className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white"
-        >
-          <Plus className="mr-2 h-4 w-4" />
-          Add New EMI
-        </Button>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-gray-700">
+            <input
+              type="checkbox"
+              checked={showCompleted}
+              onChange={(event) => setShowCompleted(event.target.checked)}
+              aria-controls="emi-loans"
+              className="size-4 accent-tracker-deep focus-visible:outline-tracker-deep"
+            />
+            Show completed
+          </label>
+          <Button onClick={scrollToAddEMI} className="h-11 bg-blue-600 text-white hover:bg-blue-700">
+            <Plus className="size-4" />
+            Add New EMI
+          </Button>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -341,8 +309,13 @@ export function EMITracker() {
       )}
 
       {/* EMI List */}
-      <div className="space-y-4">
-        {emis.map((emi) => (
+      <div id="emi-loans" className="space-y-4">
+        {visibleEMIs.length === 0 && (
+          <p className="rounded-lg border bg-white p-4 text-sm text-gray-600">
+            {completedIds.size ? "No active EMIs. Enable Show completed to view paid-off loans." : "No EMIs added yet."}
+          </p>
+        )}
+        {visibleEMIs.map((emi) => (
           <Card key={emi._id}>
             <CardHeader
               className="cursor-pointer"
@@ -352,7 +325,12 @@ export function EMITracker() {
             >
               <div className="flex justify-between items-start">
                 <div>
-                  <CardTitle className="text-lg">{emi.loanName}</CardTitle>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-lg">{emi.loanName}</CardTitle>
+                    {completedIds.has(emi._id) && (
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">Completed</span>
+                    )}
+                  </div>
                   <p className="text-sm text-gray-600">
                     {emi.lenderName && `${emi.lenderName} • `}
                     {formatCurrency(emi.monthlyAmount)}/month •{" "}

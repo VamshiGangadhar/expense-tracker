@@ -17,21 +17,12 @@ import Link from "next/link";
 import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
 import GmailList from "@/components/gmail/GmailList";
-
-type Expense = {
-  _id: string;
-  id?: number;
-  description: string;
-  amount: number;
-  category: string;
-  date: string;
-  paymentMethod: string;
-  isRepaid?: boolean;
-  repaidAmount?: number;
-};
+import EditExpenseDialog, { EditExpenseButton } from "@/components/edit-expense";
+import { Expense, expenseCategories, formatExpenseLabel } from "@/lib/expenses";
 
 export default function ExpenseTracker() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -113,11 +104,17 @@ export default function ExpenseTracker() {
     }
   };
 
+  function replaceExpense(updatedExpense: Expense) {
+    setExpenses((current) => current.map((expense) =>
+      expense._id === updatedExpense._id ? updatedExpense : expense
+    ));
+  }
+
   const markAsRepaid = async (expenseId: string) => {
     console.log("Attempting to mark expense as repaid:", expenseId);
     setActionLoading(expenseId);
     try {
-      const response = await axios.post(
+      const response = await axios.post<{ expense: Expense }>(
         `${API_CONFIG.BASE_URL}/api/repayments/repay/${expenseId}`,
         {
           repaidAmount: null, // Will use full amount
@@ -128,13 +125,7 @@ export default function ExpenseTracker() {
       console.log("Backend response:", response.data);
 
       // Update the expense in the local state
-      setExpenses(
-        expenses.map((exp) =>
-          exp._id === expenseId
-            ? { ...exp, isRepaid: true, repaidAmount: exp.amount }
-            : exp
-        )
-      );
+      replaceExpense(response.data.expense);
 
       console.log("Successfully marked as repaid:", response.data);
       alert("Expense marked as repaid successfully!");
@@ -163,18 +154,12 @@ export default function ExpenseTracker() {
   const markAsNotRepaid = async (expenseId: string) => {
     setActionLoading(expenseId);
     try {
-      await axios.delete(
+      const { data } = await axios.delete<{ expense: Expense }>(
         `${API_CONFIG.BASE_URL}/api/repayments/repay/${expenseId}`
       );
 
       // Update the expense in the local state
-      setExpenses(
-        expenses.map((exp) =>
-          exp._id === expenseId
-            ? { ...exp, isRepaid: false, repaidAmount: 0 }
-            : exp
-        )
-      );
+      replaceExpense(data.expense);
 
       console.log("Marked as not repaid");
     } catch (error) {
@@ -197,11 +182,11 @@ export default function ExpenseTracker() {
     };
 
     try {
-      const response = await axios.post(
+      const response = await axios.post<Expense>(
         `${API_CONFIG.BASE_URL}/api/expenses/add_expense`,
         newExpense
       );
-      setExpenses([...expenses, response.data]); // Assuming the API returns the added expense
+      setExpenses((current) => [...current, response.data]);
       setDescription("");
       setAmount("");
       setCategory("");
@@ -290,49 +275,6 @@ export default function ExpenseTracker() {
   return (
     <div className="min-h-screen bg-gray-100 py-4">
       <div className="container mx-auto px-4">
-        {/* Navigation Tabs */}
-        <div className="mb-6">
-          <div className="flex flex-wrap gap-2 bg-white p-2 rounded-lg shadow-sm">
-            <Link href="/">
-              <Button className="bg-blue-600 hover:bg-blue-700 text-white">
-                📊 Expenses
-              </Button>
-            </Link>
-            <Link href="/emi">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                💳 EMI Tracker
-              </Button>
-            </Link>
-            <Link href="/savings">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                💰 Savings
-              </Button>
-            </Link>
-            <Link href="/lending">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                🤝 Lending
-              </Button>
-            </Link>
-            <Link href="/monthly-sheet">
-              <Button
-                variant="outline"
-                className="border-blue-200 hover:bg-blue-50"
-              >
-                📅 Monthly Sheet
-              </Button>
-            </Link>
-          </div>
-        </div>
-
         {/* Quick Add Expense Button */}
         <div className="mb-4">
           <Button
@@ -601,22 +543,15 @@ export default function ExpenseTracker() {
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="food">Food</SelectItem>
-                      <SelectItem value="transport">Transport</SelectItem>
-                      <SelectItem value="utilities">Utilities</SelectItem>
-                      <SelectItem value="entertainment">
-                        Entertainment
-                      </SelectItem>
-                      <SelectItem value="livingessentials">
-                        Living Essentials
-                      </SelectItem>
-                      <SelectItem value="other">Other</SelectItem>
+                      {expenseCategories.map((value) => (
+                        <SelectItem key={value} value={value}>{formatExpenseLabel(value)}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
                   <Label>Payment Method</Label>
-                  <div className="flex space-x-4 mt-2">
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                     <div className="flex items-center space-x-2">
                       <input
                         type="radio"
@@ -906,10 +841,10 @@ export default function ExpenseTracker() {
                 filteredExpenses.map((expense) => (
                   <div
                     key={expense._id}
-                    className="flex items-center justify-between p-4 bg-white rounded-lg shadow"
+                    className="flex items-start justify-between gap-3 rounded-lg bg-white p-3 shadow sm:items-center sm:p-4"
                   >
-                    <div className="flex items-center space-x-4">
-                      <div className="p-2 bg-blue-100 rounded-full">
+                    <div className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-4">
+                      <div className="shrink-0 rounded-full bg-blue-100 p-1.5 sm:p-2">
                         {expense.category === "food" && (
                           <IndianRupee className="h-6 w-6 text-blue-500" />
                         )}
@@ -929,7 +864,7 @@ export default function ExpenseTracker() {
                           <IndianRupee className="h-6 w-6 text-gray-500" />
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0 break-words">
                         <h3 className="font-semibold">{expense.description}</h3>
                         <p className="text-sm text-gray-500">
                           {expense.category}
@@ -939,12 +874,12 @@ export default function ExpenseTracker() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-col items-end space-y-2">
+                    <div className="flex max-w-[48%] shrink-0 flex-col items-end gap-1 break-words">
                       <div className="text-right">
                         <p className="font-semibold">
                           ₹{expense.amount.toFixed(2)}
                         </p>
-                        <p className="text-sm text-gray-500">{expense.date}</p>
+                        <p className="text-sm text-gray-500">{expense.date.split("T")[0]}</p>
                         {(expense.paymentMethod === "lent" ||
                           expense.paymentMethod === "credit-card") && (
                           <p
@@ -958,6 +893,11 @@ export default function ExpenseTracker() {
                           </p>
                         )}
                       </div>
+                      <EditExpenseButton
+                        expense={expense}
+                        onClick={() => setEditingExpense(expense)}
+                        disabled={actionLoading === expense._id}
+                      />
                       {(expense.paymentMethod === "lent" ||
                         expense.paymentMethod === "credit-card") && (
                         <div className="flex space-x-1">
@@ -967,7 +907,7 @@ export default function ExpenseTracker() {
                               variant="outline"
                               onClick={() => markAsRepaid(expense._id)}
                               disabled={actionLoading === expense._id}
-                              className="text-xs px-2 py-1 h-6 bg-green-50 hover:bg-green-100 text-green-700 border-green-300 disabled:opacity-50"
+                              className="h-11 border-green-300 bg-green-50 px-2 text-xs text-green-700 hover:bg-green-100 disabled:opacity-50 sm:h-8"
                             >
                               {actionLoading === expense._id ? (
                                 <div className="flex items-center">
@@ -984,7 +924,7 @@ export default function ExpenseTracker() {
                               variant="outline"
                               onClick={() => markAsNotRepaid(expense._id)}
                               disabled={actionLoading === expense._id}
-                              className="text-xs px-2 py-1 h-6 bg-red-50 hover:bg-red-100 text-red-700 border-red-300 disabled:opacity-50"
+                              className="h-11 border-red-300 bg-red-50 px-2 text-xs text-red-700 hover:bg-red-100 disabled:opacity-50 sm:h-8"
                             >
                               {actionLoading === expense._id ? (
                                 <div className="flex items-center">
@@ -1011,10 +951,19 @@ export default function ExpenseTracker() {
         </div>
 
         <div className="mt-8 text-center">
-          <Link href="/monthly-sheet" passHref>
-            <Button>View Monthly Expense Sheet</Button>
-          </Link>
+          <Button asChild>
+            <Link href="/monthly-sheet">View Monthly Expense Sheet</Link>
+          </Button>
         </div>
+        {editingExpense && (
+          <EditExpenseDialog
+            key={editingExpense._id}
+            expense={editingExpense}
+            onClose={() => setEditingExpense(null)}
+            onSaved={replaceExpense}
+            onDeleted={(expenseId) => setExpenses((current) => current.filter(({ _id }) => _id !== expenseId))}
+          />
+        )}
       </div>
     </div>
   );

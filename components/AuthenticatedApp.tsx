@@ -8,6 +8,7 @@ import ExpenseTracker from "@/components/expense-tracker";
 import { EMITracker } from "@/components/emi-tracker";
 import SavingsTracker from "@/components/savings-tracker";
 import LendingTracker from "@/components/lending-tracker";
+import MonthlyExpenseSheet from "@/components/monthly-expense-sheet";
 
 export default function AuthenticatedApp() {
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -50,6 +51,8 @@ export default function AuthenticatedApp() {
         return <SavingsTracker />;
       case "/lending":
         return <LendingTracker />;
+      case "/monthly-sheet":
+        return <MonthlyExpenseSheet />;
       default:
         return <ExpenseTracker />;
     }

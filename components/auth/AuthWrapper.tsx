@@ -1,9 +1,22 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CalendarDays, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import Login from "./Login";
 import Signup from "./Signup";
-import Settings from "../settings/Settings"; // Import the new component
+import Settings from "../settings/Settings";
+
+const trackerLinks = [
+  { href: "/", label: "Expenses", icon: Receipt },
+  { href: "/emi", label: "EMI", icon: CreditCard },
+  { href: "/savings", label: "Savings", icon: PiggyBank },
+  { href: "/lending", label: "Lending", icon: HandCoins },
+  { href: "/monthly-sheet", label: "Monthly Sheet", icon: CalendarDays },
+];
 
 interface AuthWrapperProps {
   onAuthSuccess: (token: string) => void;
@@ -15,6 +28,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   const [currentView, setCurrentView] = useState<"login" | "signup">("login");
   const [activeTab, setActiveTab] = useState<"dashboard" | "settings">("dashboard");
   const [loading, setLoading] = useState(true);
+  const pathname = usePathname();
 
   useEffect(() => {
     const checkAuthStatus = async () => {
@@ -43,48 +57,67 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
-        {currentView === "login" ? (
-          <Login onSwitchToSignup={() => setCurrentView("signup")} onLoginSuccess={handleAuthSuccess} />
-        ) : (
-          <Signup onSwitchToLogin={() => setCurrentView("login")} onSignupSuccess={handleAuthSuccess} />
-        )}
+      <div className="flex min-h-dvh items-center justify-center bg-gray-100 px-4 py-8">
+        <div className="w-full max-w-md">
+          {currentView === "login" ? (
+            <Login onSwitchToSignup={() => setCurrentView("signup")} onLoginSuccess={handleAuthSuccess} />
+          ) : (
+            <Signup onSwitchToLogin={() => setCurrentView("login")} onSignupSuccess={handleAuthSuccess} />
+          )}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Updated Navbar with Settings */}
-      <nav className="bg-white border-b border-gray-200 px-6 py-3 flex justify-between items-center shadow-sm">
-        <div className="flex items-center space-x-8">
-          <h1 className="text-xl font-bold cursor-pointer" onClick={() => setActiveTab("dashboard")}>
-            💰 Expense Tracker
-          </h1>
-          <div className="flex space-x-4">
-            <button 
-              onClick={() => setActiveTab("dashboard")}
-              className={`text-sm font-medium ${activeTab === 'dashboard' ? 'text-indigo-600' : 'text-gray-500'}`}
-            >
-              Dashboard
-            </button>
-            <button 
+    <div className="min-h-dvh bg-gray-50">
+      <header className="border-b border-gray-200 bg-white">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-3 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-4 lg:px-8">
+          <Button
+            variant="ghost"
+            onClick={() => setActiveTab("dashboard")}
+            className="h-11 justify-self-start gap-2 px-1 text-sm font-bold text-tracker-deep sm:px-2 sm:text-base"
+          >
+            <span aria-hidden="true" className="text-lg">💰</span>
+            Expense Tracker
+          </Button>
+          <div className="flex items-center gap-1 justify-self-end lg:col-start-3 lg:row-start-1">
+            <Button
+              variant="ghost"
+              aria-pressed={activeTab === "settings"}
               onClick={() => setActiveTab("settings")}
-              className={`text-sm font-medium ${activeTab === 'settings' ? 'text-indigo-600' : 'text-gray-500'}`}
+              className="h-11 px-2 text-xs text-gray-600 aria-pressed:bg-tracker-mist aria-pressed:text-tracker-deep sm:px-3 sm:text-sm"
             >
               Settings
-            </button>
+            </Button>
+            <Button variant="ghost" onClick={handleLogout} className="h-11 px-2 text-xs text-red-500 sm:px-3 sm:text-sm">
+              Sign out
+            </Button>
           </div>
+          <nav aria-label="Trackers" className="col-span-2 row-start-2 grid grid-cols-5 gap-1 pb-1.5 sm:flex sm:gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-center lg:py-1.5">
+            {trackerLinks.map(({ href, label, icon: Icon }) => {
+              const isActive = activeTab === "dashboard" && pathname === href;
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => setActiveTab("dashboard")}
+                  className={cn(
+                    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-tracker-deep sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
+                    isActive ? "bg-tracker-deep text-white" : "text-gray-600 hover:bg-tracker-mist hover:text-tracker-deep"
+                  )}
+                >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
+                  {label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
-        <button onClick={handleLogout} className="text-red-500 text-sm font-medium hover:underline">
-          Logout
-        </button>
-      </nav>
+      </header>
 
-      {/* Conditional Rendering */}
-      <main>
-        {activeTab === "settings" ? <Settings /> : children}
-      </main>
+      <main>{activeTab === "settings" ? <Settings /> : children}</main>
     </div>
   );
 }

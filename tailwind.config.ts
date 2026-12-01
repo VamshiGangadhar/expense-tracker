@@ -10,6 +10,13 @@ const config: Config = {
   theme: {
   	extend: {
   		colors: {
+			tracker: {
+				deep: 'var(--tracker-deep)',
+				blue: 'var(--tracker-blue)',
+				sky: 'var(--tracker-sky)',
+				cream: 'var(--tracker-cream)',
+				mist: 'var(--tracker-mist)'
+			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
