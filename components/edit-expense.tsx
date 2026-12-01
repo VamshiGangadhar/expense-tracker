@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import API_CONFIG from "@/lib/api-config";
 import { Expense, ExpenseChanges, expenseCategories, formatExpenseLabel, paymentMethods } from "@/lib/expenses";
 
-export function EditExpenseButton({ expense, onClick, disabled }: {
+export function EditExpenseButton({ expense, onClick, disabled, compact }: {
   expense: Expense;
   onClick: () => void;
   disabled?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Button
@@ -21,10 +22,10 @@ export function EditExpenseButton({ expense, onClick, disabled }: {
       aria-label={`Edit ${expense.description}`}
       onClick={onClick}
       disabled={disabled}
-      className="h-11 gap-1 px-2 text-xs text-tracker-deep hover:bg-tracker-mist sm:h-8"
+      className={`h-11 gap-1 px-2 text-xs text-tracker-deep hover:bg-tracker-mist focus-visible:ring-tracker-sky focus-visible:ring-offset-0 sm:h-8 ${compact ? "w-11 sm:w-14" : ""}`}
     >
       <Pencil aria-hidden="true" />
-      Edit
+      <span className={compact ? "hidden sm:inline" : undefined}>Edit</span>
     </Button>
   );
 }

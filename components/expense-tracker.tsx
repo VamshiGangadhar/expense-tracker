@@ -1,82 +1,137 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Plus, IndianRupee } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, Ellipsis, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import Link from "next/link";
 import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
 import GmailList from "@/components/gmail/GmailList";
 import EditExpenseDialog, { EditExpenseButton } from "@/components/edit-expense";
-import { Expense, expenseCategories, formatExpenseLabel } from "@/lib/expenses";
+import { Expense, expenseCategories, formatExpenseLabel, paymentMethods } from "@/lib/expenses";
+
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
+const shortPeriod = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+const monthOptions = Array.from({ length: 12 }, (_, month) => ({
+  value: String(month),
+  label: monthName.format(new Date(Date.UTC(2000, month))),
+}));
+const inputClass = "mt-1 h-11 border-gray-300 focus-visible:border-tracker-deep focus-visible:ring-tracker-sky focus-visible:ring-offset-0";
+
+function sumExpenses(expenses: Expense[]) {
+  return expenses.reduce((total, { amount }) => total + amount, 0);
+}
+
+function ExpenseSelect({ label, value, onChange, options, required }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  required?: boolean;
+}) {
+  return (
+    <label className="block min-w-0 text-sm font-medium text-gray-700">
+      {label}
+      <span className="relative mt-1 block">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          required={required}
+          className="h-11 w-full appearance-none truncate rounded-md border border-gray-300 bg-white pl-2.5 pr-7 text-base font-normal text-gray-900 focus:border-tracker-deep focus:outline-none focus:ring-2 focus:ring-tracker-sky sm:text-sm"
+        >
+          {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-3.5 size-4 text-gray-500" />
+      </span>
+    </label>
+  );
+}
+
+function RepaymentActions({ expense, disabled, onEdit, onRepayment }: {
+  expense: Expense;
+  disabled: boolean;
+  onEdit: () => void;
+  onRepayment: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const actionsId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !actionsRef.current?.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open]);
+
+  function closeActions() {
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+
+  return (
+    <div
+      ref={actionsRef}
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          closeActions();
+        }
+      }}
+    >
+      <Button
+        ref={buttonRef}
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={`Actions for ${expense.description}`}
+        aria-expanded={open}
+        aria-controls={actionsId}
+        disabled={disabled}
+        onClick={() => {
+          buttonRef.current?.focus({ preventScroll: true });
+          setOpen((current) => !current);
+        }}
+        className="size-11 text-tracker-deep hover:bg-tracker-mist focus-visible:ring-tracker-sky focus-visible:ring-offset-0 aria-expanded:bg-tracker-mist sm:h-8 sm:w-14"
+      >
+        <Ellipsis aria-hidden="true" />
+      </Button>
+      <div
+        id={actionsId}
+        hidden={!open}
+        className="absolute right-0 top-full z-10 min-w-36 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
+      >
+        <Button type="button" variant="ghost" onClick={() => { closeActions(); onEdit(); }} className="h-11 w-full justify-start px-3 text-tracker-deep sm:h-9">
+          Edit expense
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => { closeActions(); onRepayment(); }} className="h-11 w-full justify-start px-3 sm:h-9">
+          {expense.isRepaid ? "Undo repayment" : "Mark repaid"}
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 export default function ExpenseTracker() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const fetchExpenses = () => {
-      console.log("Fetching expenses...");
-      console.log(
-        "Authorization header:",
-        axios.defaults.headers.common["Authorization"]
-      );
-      setLoading(true);
-      setError(null);
-
-      // Ensure we have a token before making the request
-      const token = localStorage.getItem("expense_tracker_token");
-      if (!token) {
-        console.log("No token found, not fetching expenses");
-        setLoading(false);
-        return;
-      }
-
-      // Make sure the authorization header is set
-      if (!axios.defaults.headers.common["Authorization"]) {
-        axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-        console.log("Set missing authorization header");
-      }
-
-      axios
-        .get(`${API_CONFIG.BASE_URL}/api/expenses/get_expenses`)
-        .then((response) => {
-          console.log("Successfully fetched expenses:", response.data.length);
-          const expensesData = response.data;
-          setExpenses(expensesData);
-          setLoading(false);
-        })
-        .catch((error) => {
-          console.error("Failed to fetch expenses:", error);
-          setLoading(false);
-          if (error.response?.status === 401) {
-            console.log("Unauthorized - clearing localStorage and reloading");
-            localStorage.removeItem("expense_tracker_token");
-            localStorage.removeItem("expense_tracker_user");
-            window.location.reload();
-          } else {
-            setError(
-              "Failed to load expenses. Please try refreshing the page."
-            );
-          }
-        });
-    };
-
-    // Add a small delay to ensure authentication setup is complete
-    setTimeout(fetchExpenses, 100);
-  }, []);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const descriptionRef = useRef<HTMLInputElement>(null);
 
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
@@ -92,17 +147,36 @@ export default function ExpenseTracker() {
     new Date().getFullYear().toString()
   );
 
-  // Function to scroll to add expense form
-  const scrollToAddExpense = () => {
-    const addExpenseElement = document.getElementById("add-expense-form");
-    if (addExpenseElement) {
-      addExpenseElement.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest",
-      });
-    }
-  };
+  useEffect(() => {
+    const token = localStorage.getItem("expense_tracker_token");
+    const controller = new AbortController();
+    axios.get<Expense[]>(`${API_CONFIG.BASE_URL}/api/expenses/get_expenses`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    }).then(({ data }) => setExpenses(data)).catch((error) => {
+      if (controller.signal.aborted) return;
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        localStorage.removeItem("expense_tracker_token");
+        localStorage.removeItem("expense_tracker_user");
+        window.location.reload();
+        return;
+      }
+      setError("Could not load expenses.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (showAddForm) descriptionRef.current?.focus();
+  }, [showAddForm]);
+
+  function closeAddForm() {
+    setShowAddForm(false);
+    setAddError(null);
+    requestAnimationFrame(() => addButtonRef.current?.focus());
+  }
 
   function replaceExpense(updatedExpense: Expense) {
     setExpenses((current) => current.map((expense) =>
@@ -170,9 +244,15 @@ export default function ExpenseTracker() {
     }
   };
 
-  const addExpense = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setActionLoading("add_expense");
+  async function addExpense(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (adding) return;
+    if (!description.trim()) {
+      setAddError("Enter a description.");
+      return;
+    }
+    setAddError(null);
+    setAdding(true);
     const newExpense = {
       description,
       amount: parseFloat(amount),
@@ -191,770 +271,258 @@ export default function ExpenseTracker() {
       setAmount("");
       setCategory("");
       setPaymentMethod("self");
-    } catch (error) {
-      console.error("Failed to add expense:", error);
-      alert("Failed to add expense. Please try again.");
+      closeAddForm();
+    } catch {
+      setAddError("Could not save the expense. Try again.");
     } finally {
-      setActionLoading(null);
+      setAdding(false);
     }
-  };
-
-  const filteredExpenses = expenses.filter((expense) => {
-    // Filter by category
-    const categoryMatch = filter === "all" || expense.category === filter;
-
-    // Filter by search query
-    const searchMatch =
-      searchQuery === "" ||
-      expense.description.toLowerCase().includes(searchQuery.toLowerCase());
-
-    // Filter by month and year
-    if (selectedMonth === "all") {
-      // If "all months" selected, only filter by year
-      const expenseYear = new Date(expense.date).getFullYear().toString();
-      return categoryMatch && searchMatch && expenseYear === selectedYear;
-    } else {
-      // Filter by both month and year
-      const expenseDate = new Date(expense.date);
-      const monthMatch = expenseDate.getMonth().toString() === selectedMonth;
-      const yearMatch = expenseDate.getFullYear().toString() === selectedYear;
-      return categoryMatch && searchMatch && monthMatch && yearMatch;
-    }
-  });
-
-  // Loading screen while fetching data
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <h2 className="text-xl font-semibold text-gray-700 mb-2">
-            Loading Expenses...
-          </h2>
-          <p className="text-gray-500">Please wait while we fetch your data</p>
-        </div>
-      </div>
-    );
   }
 
-  // Error screen if there's an error
+  const now = new Date();
+  const year = now.getFullYear();
+  const lastMonth = new Date(year, now.getMonth() - 1, 1);
+  const datedExpenses = expenses.map((expense) => ({ expense, date: new Date(expense.date) }));
+  const comparison = [
+    { label: "This month", month: now.getMonth(), year },
+    { label: "Last month", month: lastMonth.getMonth(), year: lastMonth.getFullYear() },
+    { label: "This year", year },
+  ].map((period) => {
+    const items = datedExpenses.filter(({ date }) =>
+      date.getFullYear() === period.year && (period.month === undefined || date.getMonth() === period.month)
+    ).map(({ expense }) => expense);
+    return { label: period.label, amount: sumExpenses(items), count: items.length };
+  });
+
+  const query = searchQuery.trim().toLowerCase();
+  const filteredExpenses = datedExpenses.filter(({ expense, date }) =>
+    date.getFullYear() === Number(selectedYear) &&
+    (selectedMonth === "all" || date.getMonth() === Number(selectedMonth)) &&
+    (filter === "all" || expense.category === filter) &&
+    expense.description.toLowerCase().includes(query)
+  ).sort((a, b) => b.date.getTime() - a.date.getTime()).map(({ expense }) => expense);
+  const categories = Array.from(new Set([...expenseCategories, ...expenses.map(({ category }) => category)]));
+  const categoryTotals = new Map<string, number>();
+  const paymentTotals = new Map<string, number>();
+  for (const expense of filteredExpenses) {
+    const method = expense.paymentMethod || "self";
+    categoryTotals.set(expense.category, (categoryTotals.get(expense.category) ?? 0) + expense.amount);
+    paymentTotals.set(method, (paymentTotals.get(method) ?? 0) + expense.amount);
+  }
+  const years = Array.from(new Set([
+    ...Array.from({ length: 5 }, (_, index) => year - 2 + index),
+    ...datedExpenses.map(({ date }) => date.getFullYear()).filter(Number.isFinite),
+  ])).sort((a, b) => b - a);
+  const periodLabel = selectedMonth === "all"
+    ? selectedYear
+    : shortPeriod.format(new Date(Date.UTC(Number(selectedYear), Number(selectedMonth))));
+  const repaymentGroups = [
+    { method: "lent", label: "Lent money", remaining: "Outstanding", settled: "Repaid" },
+    { method: "credit-card", label: "Credit card bills", remaining: "Pending", settled: "Paid" },
+  ].map((group) => {
+    const items = expenses.filter(({ paymentMethod }) => paymentMethod === group.method);
+    return {
+      ...group,
+      outstanding: sumExpenses(items.filter(({ isRepaid }) => !isRepaid)),
+      repaid: sumExpenses(items.filter(({ isRepaid }) => isRepaid)),
+      total: sumExpenses(items),
+    };
+  });
+
+  if (loading) {
+    return <p role="status" className="px-4 py-8 text-center text-sm text-gray-600">Loading expenses…</p>;
+  }
   if (error) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="text-red-500 mb-4">
-            <svg
-              className="w-16 h-16 mx-auto"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-              />
-            </svg>
-          </div>
-          <h2 className="text-xl font-semibold text-gray-700 mb-2">
-            Oops! Something went wrong
-          </h2>
-          <p className="text-gray-500 mb-4">{error}</p>
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 sm:px-6 lg:px-8">
+        <p role="alert" className="text-sm text-red-700">{error}</p>
+        <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 py-4">
-      <div className="container mx-auto px-4">
-        {/* Quick Add Expense Button */}
-        <div className="mb-4">
+    <div className="min-h-dvh bg-gray-100">
+      <div className="mx-auto max-w-6xl space-y-3 px-4 pb-8 pt-3 sm:space-y-4 sm:px-6 sm:pt-4 lg:px-8">
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Expenses</h1>
           <Button
-            onClick={scrollToAddExpense}
-            className="w-full md:w-auto bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-lg shadow-md transition-colors duration-200"
+            ref={addButtonRef}
+            type="button"
+            aria-expanded={showAddForm}
+            aria-controls="add-expense-form"
+            onClick={() => showAddForm ? closeAddForm() : setShowAddForm(true)}
+            disabled={adding}
+            className="h-11 gap-1.5 bg-tracker-deep px-3 text-white hover:bg-tracker-deep hover:brightness-90"
           >
-            <Plus className="mr-2 h-5 w-5" />
-            Add New Expense
+            {showAddForm ? <X aria-hidden="true" /> : <Plus aria-hidden="true" />}
+            {showAddForm ? "Close form" : "Add expense"}
           </Button>
         </div>
 
-        {selectedMonth !== "all" && (
-          <div className="text-center mb-4">
-            <p className="text-base text-gray-600">
-              Viewing expenses for{" "}
-              {
-                [
-                  "January",
-                  "February",
-                  "March",
-                  "April",
-                  "May",
-                  "June",
-                  "July",
-                  "August",
-                  "September",
-                  "October",
-                  "November",
-                  "December",
-                ][parseInt(selectedMonth)]
-              }{" "}
-              {selectedYear}
-            </p>
-          </div>
-        )}
-
-        {/* Monthly Comparison Card */}
-        <Card className="mb-4">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Monthly Comparison</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="text-center">
-                <p className="text-sm text-gray-500">Current Month</p>
-                <p className="text-2xl font-bold">
-                  ₹
-                  {(() => {
-                    const currentMonthExpenses = expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      return (
-                        expenseDate.getMonth() === now.getMonth() &&
-                        expenseDate.getFullYear() === now.getFullYear()
-                      );
-                    });
-                    return currentMonthExpenses
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2);
-                  })()}
-                </p>
-                <p className="text-xs text-gray-400">
-                  {
-                    expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      return (
-                        expenseDate.getMonth() === now.getMonth() &&
-                        expenseDate.getFullYear() === now.getFullYear()
-                      );
-                    }).length
-                  }{" "}
-                  expenses
-                </p>
-              </div>
-              <div className="text-center">
-                <p className="text-sm text-gray-500">Previous Month</p>
-                <p className="text-2xl font-bold">
-                  ₹
-                  {(() => {
-                    const prevMonthExpenses = expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      const prevMonth = new Date(
-                        now.getFullYear(),
-                        now.getMonth() - 1,
-                        1
-                      );
-                      return (
-                        expenseDate.getMonth() === prevMonth.getMonth() &&
-                        expenseDate.getFullYear() === prevMonth.getFullYear()
-                      );
-                    });
-                    return prevMonthExpenses
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2);
-                  })()}
-                </p>
-                <p className="text-xs text-gray-400">
-                  {
-                    expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      const prevMonth = new Date(
-                        now.getFullYear(),
-                        now.getMonth() - 1,
-                        1
-                      );
-                      return (
-                        expenseDate.getMonth() === prevMonth.getMonth() &&
-                        expenseDate.getFullYear() === prevMonth.getFullYear()
-                      );
-                    }).length
-                  }{" "}
-                  expenses
-                </p>
-              </div>
-              <div className="text-center">
-                <p className="text-sm text-gray-500">This Year Total</p>
-                <p className="text-2xl font-bold">
-                  ₹
-                  {(() => {
-                    const yearExpenses = expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      return expenseDate.getFullYear() === now.getFullYear();
-                    });
-                    return yearExpenses
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2);
-                  })()}
-                </p>
-                <p className="text-xs text-gray-400">
-                  {
-                    expenses.filter((e) => {
-                      const expenseDate = new Date(e.date);
-                      const now = new Date();
-                      return expenseDate.getFullYear() === now.getFullYear();
-                    }).length
-                  }{" "}
-                  expenses
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Repayment Tracking Card */}
-        <Card className="mb-4">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Repayment Status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-2">
-              <div>
-                <h4 className="font-semibold mb-2">Lent Money</h4>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-sm">
-                    <span>Outstanding:</span>
-                    <span className="text-red-600">
-                      ₹
-                      {expenses
-                        .filter(
-                          (e) => e.paymentMethod === "lent" && !e.isRepaid
-                        )
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Repaid:</span>
-                    <span className="text-green-600">
-                      ₹
-                      {expenses
-                        .filter((e) => e.paymentMethod === "lent" && e.isRepaid)
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-xs text-gray-500 pt-1 border-t">
-                    <span>Total Lent:</span>
-                    <span>
-                      ₹
-                      {expenses
-                        .filter((e) => e.paymentMethod === "lent")
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <h4 className="font-semibold mb-2">Credit Card Bills</h4>
-                <div className="space-y-1">
-                  <div className="flex justify-between text-sm">
-                    <span>Pending:</span>
-                    <span className="text-red-600">
-                      ₹
-                      {expenses
-                        .filter(
-                          (e) =>
-                            e.paymentMethod === "credit-card" && !e.isRepaid
-                        )
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span>Paid:</span>
-                    <span className="text-green-600">
-                      ₹
-                      {expenses
-                        .filter(
-                          (e) => e.paymentMethod === "credit-card" && e.isRepaid
-                        )
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-xs text-gray-500 pt-1 border-t">
-                    <span>Total Credit:</span>
-                    <span>
-                      ₹
-                      {expenses
-                        .filter((e) => e.paymentMethod === "credit-card")
-                        .reduce((sum, e) => sum + e.amount, 0)
-                        .toFixed(2)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <Card id="add-expense-form">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">Add New Expense</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={addExpense} className="space-y-4">
-                <div>
-                  <Label htmlFor="description">Description</Label>
-                  <Input
-                    id="description"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="amount">Amount (INR)</Label>
-                  <Input
-                    id="amount"
-                    type="number"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="category">Category</Label>
-                  <Select onValueChange={setCategory} required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {expenseCategories.map((value) => (
-                        <SelectItem key={value} value={value}>{formatExpenseLabel(value)}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>Payment Method</Label>
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="radio"
-                        id="self"
-                        name="paymentMethod"
-                        value="self"
-                        checked={paymentMethod === "self"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500"
-                      />
-                      <Label htmlFor="self" className="cursor-pointer">
-                        Self
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="radio"
-                        id="lent"
-                        name="paymentMethod"
-                        value="lent"
-                        checked={paymentMethod === "lent"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500"
-                      />
-                      <Label htmlFor="lent" className="cursor-pointer">
-                        Lent
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <input
-                        type="radio"
-                        id="credit-card"
-                        name="paymentMethod"
-                        value="credit-card"
-                        checked={paymentMethod === "credit-card"}
-                        onChange={(e) => setPaymentMethod(e.target.value)}
-                        className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 focus:ring-blue-500"
-                      />
-                      <Label htmlFor="credit-card" className="cursor-pointer">
-                        Credit Card
-                      </Label>
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={actionLoading === "add_expense"}
-                >
-                  {actionLoading === "add_expense" ? (
-                    <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Adding Expense...
-                    </div>
-                  ) : (
-                    <>
-                      <Plus className="mr-2 h-4 w-4" /> Add Expense
-                    </>
-                  )}
+        <div id="add-expense-form" hidden={!showAddForm}>
+          {showAddForm && (
+            <form aria-label="Add expense" onSubmit={addExpense} className="rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
+              <fieldset disabled={adding} className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-5">
+                <label className="col-span-2 min-w-0 text-sm font-medium text-gray-700">
+                  Description
+                  <Input ref={descriptionRef} name="description" value={description} onChange={(event) => setDescription(event.target.value)} required className={inputClass} />
+                </label>
+                <label className="min-w-0 text-sm font-medium text-gray-700">
+                  Amount (INR)
+                  <Input name="amount" type="number" step="any" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required className={inputClass} />
+                </label>
+                <ExpenseSelect label="Category" value={category} onChange={setCategory} required options={[
+                  { value: "", label: "Select category" },
+                  ...expenseCategories.map((value) => ({ value, label: formatExpenseLabel(value) })),
+                ]} />
+                <ExpenseSelect label="Payment method" value={paymentMethod} onChange={setPaymentMethod} options={
+                  paymentMethods.map((value) => ({ value, label: formatExpenseLabel(value) }))
+                } />
+              </fieldset>
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-3">
+                {addError && <p role="alert" className="mr-auto text-sm text-red-700">{addError}</p>}
+                <Button type="button" variant="outline" onClick={closeAddForm} disabled={adding} className="h-11">Cancel</Button>
+                <Button type="submit" disabled={adding} className="h-11 bg-tracker-deep text-white hover:bg-tracker-deep hover:brightness-90">
+                  {adding ? "Saving…" : "Save expense"}
                 </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">Expense Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold mb-4">
-                Total: ₹
-                {filteredExpenses
-                  .reduce((sum, expense) => sum + expense.amount, 0)
-                  .toFixed(2)}
               </div>
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <span>Food</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "food")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Transport</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "transport")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Utilities</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "utilities")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Entertainment</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "entertainment")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Living Essentials</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "livingessentials")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Other</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.category === "other")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Payment Method Breakdown */}
-              <hr className="my-4" />
-              <h4 className="font-semibold mb-3 text-gray-700">
-                By Payment Method
-              </h4>
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <span>Self</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => (e.paymentMethod || "self") === "self")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Lent</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.paymentMethod === "lent")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Credit Card</span>
-                  <span>
-                    ₹
-                    {filteredExpenses
-                      .filter((e) => e.paymentMethod === "credit-card")
-                      .reduce((sum, e) => sum + e.amount, 0)
-                      .toFixed(2)}
-                  </span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+            </form>
+          )}
         </div>
 
-        <Card className="mt-4">
-          <CardHeader className="pb-3">
-            <div className="flex justify-between items-center">
-              <CardTitle className="text-lg">Expense List</CardTitle>
-              {searchQuery && (
-                <div className="text-sm font-semibold text-blue-600">
-                  Search Total: ₹
-                  {filteredExpenses
-                    .reduce((sum, expense) => sum + expense.amount, 0)
-                    .toFixed(2)}
-                </div>
-              )}
+        <dl aria-label="Spending comparison" className="grid grid-cols-3 divide-x divide-tracker-sky rounded-xl border border-tracker-sky bg-tracker-mist">
+          {comparison.map(({ label, amount, count }) => (
+            <div key={label} className="min-w-0 px-2 py-2.5 sm:px-4">
+              <dt className="text-xs font-medium text-tracker-deep sm:text-sm">{label}</dt>
+              <dd className="mt-0.5 break-words text-sm font-bold leading-tight tabular-nums text-gray-900 min-[375px]:text-base sm:text-xl">{currency.format(amount)}</dd>
+              <dd className="mt-0.5 text-xs text-gray-600">{count} {count === 1 ? "expense" : "expenses"}</dd>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-4">
-              <Label htmlFor="search">Search Expenses</Label>
-              <Input
-                id="search"
-                type="text"
-                placeholder="Search by description..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full"
-              />
-              {searchQuery && (
-                <p className="text-xs text-gray-500 mt-1">
-                  Found {filteredExpenses.length} expense(s) matching &quot;
-                  {searchQuery}&quot;
-                </p>
-              )}
+          ))}
+        </dl>
+
+        <section aria-label="Expense filters" className="grid gap-2 sm:grid-cols-5 sm:gap-x-3">
+          <div id="expense-filter-fields" className={`order-last grid-cols-2 gap-2 sm:contents ${showFilters ? "grid" : "hidden"}`}>
+            <ExpenseSelect label="Month" value={selectedMonth} onChange={setSelectedMonth} options={[{ value: "all", label: "All months" }, ...monthOptions]} />
+            <ExpenseSelect label="Year" value={selectedYear} onChange={setSelectedYear} options={years.map((value) => ({ value: String(value), label: String(value) }))} />
+            <div className="col-span-2 sm:col-span-1">
+              <ExpenseSelect label="Category" value={filter} onChange={setFilter} options={[
+                { value: "all", label: "All categories" },
+                ...categories.map((value) => ({ value, label: formatExpenseLabel(value) })),
+              ]} />
             </div>
-            <div className="grid gap-4 mb-6 md:grid-cols-3">
-              <div>
-                <Label htmlFor="filter">Filter by Category</Label>
-                <Select onValueChange={setFilter}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Categories" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Categories</SelectItem>
-                    <SelectItem value="food">Food</SelectItem>
-                    <SelectItem value="transport">Transport</SelectItem>
-                    <SelectItem value="utilities">Utilities</SelectItem>
-                    <SelectItem value="entertainment">Entertainment</SelectItem>
-                    <SelectItem value="livingessentials">
-                      Living Essentials
-                    </SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="month-filter">Filter by Month</Label>
-                <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="All Months" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Months</SelectItem>
-                    <SelectItem value="0">January</SelectItem>
-                    <SelectItem value="1">February</SelectItem>
-                    <SelectItem value="2">March</SelectItem>
-                    <SelectItem value="3">April</SelectItem>
-                    <SelectItem value="4">May</SelectItem>
-                    <SelectItem value="5">June</SelectItem>
-                    <SelectItem value="6">July</SelectItem>
-                    <SelectItem value="7">August</SelectItem>
-                    <SelectItem value="8">September</SelectItem>
-                    <SelectItem value="9">October</SelectItem>
-                    <SelectItem value="10">November</SelectItem>
-                    <SelectItem value="11">December</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="year-filter">Filter by Year</Label>
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Array.from({ length: 5 }, (_, i) => {
-                      const year = (
-                        new Date().getFullYear() -
-                        2 +
-                        i
-                      ).toString();
-                      return (
-                        <SelectItem key={year} value={year}>
-                          {year}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
+          </div>
+          <div className="flex min-w-0 items-end gap-2 sm:col-span-2">
+            <label className="min-w-0 flex-1 text-sm font-medium text-gray-700">
+              <span className="sr-only sm:not-sr-only">Search</span>
+              <span className="relative block">
+                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 size-4 text-gray-500" />
+                <Input type="search" placeholder="Search expenses" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className={`${inputClass} pl-9`} />
+              </span>
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              aria-expanded={showFilters}
+              aria-controls="expense-filter-fields"
+              aria-label={`Filters · ${periodLabel}${filter === "all" ? "" : ` · ${formatExpenseLabel(filter)}`}`}
+              onClick={() => setShowFilters((visible) => !visible)}
+              className="h-11 shrink-0 gap-1.5 border-gray-300 px-2.5 text-xs text-tracker-deep hover:bg-tracker-mist aria-expanded:bg-tracker-mist sm:hidden"
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              {periodLabel}
+              {filter !== "all" && <span aria-hidden="true" className="size-1.5 rounded-full bg-tracker-deep" />}
+            </Button>
+          </div>
+        </section>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+          <section aria-labelledby="expense-list-heading" className="min-w-0 rounded-xl border border-gray-200 bg-white">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-b border-gray-200 px-3 py-2 sm:px-4">
+              <h2 id="expense-list-heading" className="text-base font-bold text-gray-900">Expense list</h2>
+              <p role="status" className="text-sm tabular-nums text-gray-600">
+                {filteredExpenses.length} {filteredExpenses.length === 1 ? "expense" : "expenses"}
+                {filteredExpenses.length > 1 && <> · <strong className="text-gray-900">{currency.format(sumExpenses(filteredExpenses))}</strong> total</>}
+              </p>
             </div>
-            <div className="space-y-4">
-              {filteredExpenses.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <p>No expenses found for the selected filters.</p>
-                  <p className="text-sm mt-2">
-                    Try adjusting your month, year, or category filters.
-                  </p>
-                </div>
-              ) : (
-                filteredExpenses.map((expense) => (
-                  <div
-                    key={expense._id}
-                    className="flex items-start justify-between gap-3 rounded-lg bg-white p-3 shadow sm:items-center sm:p-4"
-                  >
-                    <div className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-4">
-                      <div className="shrink-0 rounded-full bg-blue-100 p-1.5 sm:p-2">
-                        {expense.category === "food" && (
-                          <IndianRupee className="h-6 w-6 text-blue-500" />
-                        )}
-                        {expense.category === "transport" && (
-                          <IndianRupee className="h-6 w-6 text-green-500" />
-                        )}
-                        {expense.category === "utilities" && (
-                          <IndianRupee className="h-6 w-6 text-yellow-500" />
-                        )}
-                        {expense.category === "entertainment" && (
-                          <IndianRupee className="h-6 w-6 text-purple-500" />
-                        )}
-                        {expense.category === "livingessentials" && (
-                          <IndianRupee className="h-6 w-6 text-orange-500" />
-                        )}
-                        {expense.category === "other" && (
-                          <IndianRupee className="h-6 w-6 text-gray-500" />
-                        )}
-                      </div>
+            {filteredExpenses.length ? (
+              <ul className="divide-y divide-gray-100">
+                {filteredExpenses.map((expense) => {
+                  const method = expense.paymentMethod || "self";
+                  const tracksRepayment = method === "lent" || method === "credit-card";
+                  return (
+                    <li key={expense._id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-x-2 gap-y-1 px-3 py-2 sm:gap-x-3 sm:items-center sm:px-4">
                       <div className="min-w-0 break-words">
-                        <h3 className="font-semibold">{expense.description}</h3>
-                        <p className="text-sm text-gray-500">
-                          {expense.category}
-                        </p>
-                        <p className="text-xs text-blue-600 capitalize">
-                          {expense.paymentMethod?.replace("-", " ") || "self"}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex max-w-[48%] shrink-0 flex-col items-end gap-1 break-words">
-                      <div className="text-right">
-                        <p className="font-semibold">
-                          ₹{expense.amount.toFixed(2)}
-                        </p>
-                        <p className="text-sm text-gray-500">{expense.date.split("T")[0]}</p>
-                        {(expense.paymentMethod === "lent" ||
-                          expense.paymentMethod === "credit-card") && (
-                          <p
-                            className={`text-xs font-medium ${
-                              expense.isRepaid
-                                ? "text-green-600"
-                                : "text-red-600"
-                            }`}
-                          >
-                            {expense.isRepaid ? "Repaid" : "Not Repaid"}
-                          </p>
-                        )}
-                      </div>
-                      <EditExpenseButton
-                        expense={expense}
-                        onClick={() => setEditingExpense(expense)}
-                        disabled={actionLoading === expense._id}
-                      />
-                      {(expense.paymentMethod === "lent" ||
-                        expense.paymentMethod === "credit-card") && (
-                        <div className="flex space-x-1">
-                          {!expense.isRepaid ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => markAsRepaid(expense._id)}
-                              disabled={actionLoading === expense._id}
-                              className="h-11 border-green-300 bg-green-50 px-2 text-xs text-green-700 hover:bg-green-100 disabled:opacity-50 sm:h-8"
-                            >
-                              {actionLoading === expense._id ? (
-                                <div className="flex items-center">
-                                  <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-green-600 mr-1"></div>
-                                  Loading...
-                                </div>
-                              ) : (
-                                "Mark Repaid"
-                              )}
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => markAsNotRepaid(expense._id)}
-                              disabled={actionLoading === expense._id}
-                              className="h-11 border-red-300 bg-red-50 px-2 text-xs text-red-700 hover:bg-red-100 disabled:opacity-50 sm:h-8"
-                            >
-                              {actionLoading === expense._id ? (
-                                <div className="flex items-center">
-                                  <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-red-600 mr-1"></div>
-                                  Loading...
-                                </div>
-                              ) : (
-                                "Undo"
-                              )}
-                            </Button>
+                        <p className="text-sm font-semibold text-gray-900">{expense.description}</p>
+                        <p className="mt-0.5 text-xs text-gray-600">
+                          {formatExpenseLabel(expense.category)} · {formatExpenseLabel(method)}
+                          {tracksRepayment && (
+                            <span className={expense.isRepaid ? "text-green-700" : undefined}> · {expense.isRepaid ? "Repaid" : "Pending"}</span>
                           )}
-                        </div>
+                        </p>
+                      </div>
+                      <div className="max-w-[8.5rem] text-right">
+                        <p className="break-words text-sm font-semibold tabular-nums text-gray-900">{currency.format(expense.amount)}</p>
+                        <time dateTime={expense.date} className="block text-xs text-gray-600">{shortDate.format(new Date(expense.date))}</time>
+                      </div>
+                      {tracksRepayment ? (
+                        <RepaymentActions
+                          expense={expense}
+                          disabled={actionLoading === expense._id}
+                          onEdit={() => setEditingExpense(expense)}
+                          onRepayment={() => expense.isRepaid ? markAsNotRepaid(expense._id) : markAsRepaid(expense._id)}
+                        />
+                      ) : (
+                        <EditExpenseButton compact expense={expense} onClick={() => setEditingExpense(expense)} />
                       )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="px-3 py-5 text-sm text-gray-600 sm:px-4">No expenses match these filters.</p>
+            )}
+          </section>
 
-        <div className="mt-8">
-          <GmailList />
+          <aside aria-label="Expense summaries" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <section aria-labelledby="repayment-heading" className="rounded-xl border border-gray-200 bg-white">
+              <div className="flex items-baseline justify-between gap-2 border-b border-gray-200 px-3 py-2">
+                <h2 id="repayment-heading" className="text-sm font-bold text-gray-900">Repayment status</h2>
+                <span className="text-xs text-gray-600">All dates</span>
+              </div>
+              {repaymentGroups.map(({ method, label, remaining, settled, outstanding, repaid, total }) => (
+                <div key={method} className="border-b border-gray-100 p-3 last:border-b-0">
+                  <h3 className="mb-1.5 text-sm font-semibold text-gray-900">{label}</h3>
+                  <dl className="space-y-1 text-xs tabular-nums">
+                    <div className="flex justify-between gap-2"><dt className="text-gray-600">{remaining}</dt><dd className="font-medium text-red-700">{currency.format(outstanding)}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-gray-600">{settled}</dt><dd className="font-medium text-green-700">{currency.format(repaid)}</dd></div>
+                    <div className="flex justify-between gap-2"><dt className="text-gray-600">Total</dt><dd className="font-medium text-gray-900">{currency.format(total)}</dd></div>
+                  </dl>
+                </div>
+              ))}
+            </section>
+            {filteredExpenses.length > 0 && (
+              <section aria-labelledby="totals-heading" className="rounded-xl border border-gray-200 bg-white">
+                <h2 id="totals-heading" className="border-b border-gray-200 px-3 py-2 text-sm font-bold text-gray-900">Filtered totals</h2>
+                <dl className="space-y-1 p-3 text-sm tabular-nums">
+                  {Array.from(categoryTotals).sort((a, b) => b[1] - a[1]).map(([value, amount]) => (
+                    <div key={value} className="flex justify-between gap-2"><dt className="min-w-0 break-words text-gray-600">{formatExpenseLabel(value)}</dt><dd className="font-medium text-gray-900">{currency.format(amount)}</dd></div>
+                  ))}
+                </dl>
+                <div className="border-t border-gray-100 p-3">
+                  <h3 className="mb-1 text-xs font-semibold text-gray-700">By payment method</h3>
+                  <dl className="space-y-1 text-xs tabular-nums">
+                    {Array.from(paymentTotals).map(([value, amount]) => (
+                      <div key={value} className="flex justify-between gap-2"><dt className="min-w-0 break-words text-gray-600">{formatExpenseLabel(value)}</dt><dd className="font-medium text-gray-900">{currency.format(amount)}</dd></div>
+                    ))}
+                  </dl>
+                </div>
+              </section>
+            )}
+          </aside>
         </div>
 
-        <div className="mt-8 text-center">
-          <Button asChild>
-            <Link href="/monthly-sheet">View Monthly Expense Sheet</Link>
-          </Button>
-        </div>
+        <GmailList />
         {editingExpense && (
           <EditExpenseDialog
             key={editingExpense._id}
