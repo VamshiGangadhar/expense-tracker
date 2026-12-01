@@ -281,18 +281,19 @@ export default function ExpenseTracker() {
 
   const now = new Date();
   const year = now.getFullYear();
-  const lastMonth = new Date(year, now.getMonth() - 1, 1);
+  const month = now.getMonth();
+  const lastMonth = new Date(year, month - 1, 1);
   const datedExpenses = expenses.map((expense) => ({ expense, date: new Date(expense.date) }));
+  const yearExpenses = datedExpenses.filter(({ date }) => date.getFullYear() === year);
+  const currentMonthExpenses = yearExpenses.filter(({ date }) => date.getMonth() === month).map(({ expense }) => expense);
+  const previousMonthExpenses = datedExpenses.filter(({ date }) =>
+    date.getFullYear() === lastMonth.getFullYear() && date.getMonth() === lastMonth.getMonth()
+  ).map(({ expense }) => expense);
   const comparison = [
-    { label: "This month", month: now.getMonth(), year },
-    { label: "Last month", month: lastMonth.getMonth(), year: lastMonth.getFullYear() },
-    { label: "This year", year },
-  ].map((period) => {
-    const items = datedExpenses.filter(({ date }) =>
-      date.getFullYear() === period.year && (period.month === undefined || date.getMonth() === period.month)
-    ).map(({ expense }) => expense);
-    return { label: period.label, amount: sumExpenses(items), count: items.length };
-  });
+    { label: "This month", items: currentMonthExpenses },
+    { label: "Last month", items: previousMonthExpenses },
+    { label: "This year", items: yearExpenses.map(({ expense }) => expense) },
+  ].map(({ label, items }) => ({ label, amount: sumExpenses(items), count: items.length }));
 
   const query = searchQuery.trim().toLowerCase();
   const filteredExpenses = datedExpenses.filter(({ expense, date }) =>
@@ -320,7 +321,7 @@ export default function ExpenseTracker() {
     { method: "lent", label: "Lent money", remaining: "Outstanding", settled: "Repaid" },
     { method: "credit-card", label: "Credit card bills", remaining: "Pending", settled: "Paid" },
   ].map((group) => {
-    const items = expenses.filter(({ paymentMethod }) => paymentMethod === group.method);
+    const items = currentMonthExpenses.filter(({ paymentMethod }) => paymentMethod === group.method);
     return {
       ...group,
       outstanding: sumExpenses(items.filter(({ isRepaid }) => !isRepaid)),
@@ -488,7 +489,7 @@ export default function ExpenseTracker() {
             <section aria-labelledby="repayment-heading" className="rounded-xl border border-gray-200 bg-white">
               <div className="flex items-baseline justify-between gap-2 border-b border-gray-200 px-3 py-2">
                 <h2 id="repayment-heading" className="text-sm font-bold text-gray-900">Repayment status</h2>
-                <span className="text-xs text-gray-600">All dates</span>
+                <span className="text-xs text-gray-600">{monthOptions[month].label} {year}</span>
               </div>
               {repaymentGroups.map(({ method, label, remaining, settled, outstanding, repaid, total }) => (
                 <div key={method} className="border-b border-gray-100 p-3 last:border-b-0">
