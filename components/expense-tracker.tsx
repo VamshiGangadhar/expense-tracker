@@ -269,7 +269,6 @@ export default function ExpenseTracker() {
       setExpenses((current) => [...current, response.data]);
       setDescription("");
       setAmount("");
-      setCategory("");
       setPaymentMethod("self");
       closeAddForm();
     } catch {
