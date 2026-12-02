@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
+import { CalendarDays, ClipboardCheck, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import Login from "./Login";
@@ -16,6 +16,7 @@ const trackerLinks = [
   { href: "/savings", label: "Savings", icon: PiggyBank },
   { href: "/lending", label: "Lending", icon: HandCoins },
   { href: "/monthly-sheet", label: "Monthly Sheet", icon: CalendarDays },
+  { href: "/habits", label: "Habits", icon: ClipboardCheck },
 ];
 
 interface AuthWrapperProps {
@@ -72,7 +73,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   return (
     <div className="min-h-dvh bg-gray-50">
       <header className="border-b border-gray-200 bg-white">
-        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-3 sm:px-6 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:gap-x-4 lg:px-8">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-2 px-3 sm:px-6 min-[1120px]:grid-cols-[auto_minmax(0,1fr)_auto] min-[1120px]:gap-x-4 min-[1120px]:px-8">
           <Button
             variant="ghost"
             onClick={() => setActiveTab("dashboard")}
@@ -81,7 +82,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
             <span aria-hidden="true" className="text-lg">💰</span>
             Expense Tracker
           </Button>
-          <div className="flex items-center gap-1 justify-self-end lg:col-start-3 lg:row-start-1">
+          <div className="flex items-center gap-1 justify-self-end min-[1120px]:col-start-3 min-[1120px]:row-start-1">
             <Button
               variant="ghost"
               aria-pressed={activeTab === "settings"}
@@ -94,7 +95,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
               Sign out
             </Button>
           </div>
-          <nav aria-label="Trackers" className="col-span-2 row-start-2 grid grid-cols-5 gap-1 pb-1.5 sm:flex sm:gap-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:justify-center lg:py-1.5">
+          <nav aria-label="Trackers" className="col-span-2 row-start-2 grid grid-cols-6 gap-1 pb-1.5 sm:flex sm:gap-2 min-[1120px]:col-span-1 min-[1120px]:col-start-2 min-[1120px]:row-start-1 min-[1120px]:justify-center min-[1120px]:py-1.5">
             {trackerLinks.map(({ href, label, icon: Icon }) => {
               const isActive = activeTab === "dashboard" && pathname === href;
               return (
@@ -104,7 +105,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
                   aria-current={isActive ? "page" : undefined}
                   onClick={() => setActiveTab("dashboard")}
                   className={cn(
-                    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-tracker-deep sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
+                    "flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-0.5 text-center text-[11px] font-medium leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-tracker-deep max-[360px]:px-0 max-[360px]:text-[10px] sm:flex-row sm:gap-2 sm:px-3 sm:text-sm",
                     isActive ? "bg-tracker-deep text-white" : "text-gray-600 hover:bg-tracker-mist hover:text-tracker-deep"
                   )}
                 >
