@@ -19,8 +19,9 @@ type HabitHistoryProps = {
 
 export function HabitStreaks({ entries, today, status, onRetry }: HabitHistoryProps) {
   const streaks = useMemo(() => [
-    { label: "No-sugar streak", ...getHabitStreak(entries, today, "sweets", false) },
-    { label: "Reading streak", ...getHabitStreak(entries, today, "reading", true) },
+    { label: "No-sugar streak", ...getHabitStreak(entries, today, "sweets") },
+    { label: "Reading streak", ...getHabitStreak(entries, today, "reading") },
+    { label: "Gym streak", ...getHabitStreak(entries, today, "gym") },
   ], [entries, today]);
 
   return (
@@ -33,12 +34,12 @@ export function HabitStreaks({ entries, today, status, onRetry }: HabitHistoryPr
         </div>
       )}
       {status === "ready" && (
-        <dl className="grid min-h-[66px] grid-cols-2 divide-x divide-tracker-sky/50">
+        <dl className="grid min-h-[66px] grid-cols-3 divide-x divide-tracker-sky/50">
           {streaks.map(({ label, current, longest }) => (
-            <div key={label} className="px-3 py-2.5 sm:px-5">
-              <dt className="text-sm font-semibold text-tracker-deep">{label}</dt>
-              <dd className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-xl font-semibold tabular-nums text-gray-900">{dayCount(current)}</span>
+            <div key={label} className="flex min-w-0 flex-col px-2 py-2.5 sm:px-5">
+              <dt className="text-xs font-semibold text-tracker-deep sm:text-sm">{label}</dt>
+              <dd className="mt-auto flex flex-col gap-x-2 sm:flex-row sm:flex-wrap sm:items-baseline">
+                <span className="text-lg font-semibold tabular-nums text-gray-900 sm:text-xl">{dayCount(current)}</span>
                 <span className="text-xs tabular-nums text-gray-600">Best {dayCount(longest)}</span>
               </dd>
             </div>

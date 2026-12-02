@@ -24,15 +24,18 @@ export type HabitEntries = Partial<Record<string, HabitEntry | null>>;
 
 export const firstHabitDate = "1000-01-01";
 
-const habitGoals = [
-  { key: "gym", label: "Went to the gym", missed: "no" },
-  { key: "breakfast", label: "Had breakfast", missed: false },
-  { key: "sweets", label: "No sweets", missed: true },
-  { key: "junkFood", label: "No junk food", missed: true },
-  { key: "overspent", label: "Stayed within budget", missed: true },
-  { key: "reading", label: "Read a book", missed: false },
-  { key: "skillDevelopment", label: "Practiced a skill", missed: false },
-] as const;
+type HabitKey = Exclude<keyof HabitAnswers, "note">;
+
+const habitGoals = {
+  gym: { label: "Went to the gym", missed: "no" },
+  breakfast: { label: "Had breakfast", missed: false },
+  sweets: { label: "No sweets", missed: true },
+  junkFood: { label: "No junk food", missed: true },
+  overspent: { label: "Stayed within budget", missed: true },
+  reading: { label: "Read a book", missed: false },
+  skillDevelopment: { label: "Practiced a skill", missed: false },
+} satisfies { [Key in HabitKey]: { label: string; missed: NonNullable<HabitAnswers[Key]> } };
+const habitKeys = Object.keys(habitGoals) as HabitKey[];
 
 export function calendarDay(date: string) {
   return new Date(`${date}T00:00:00Z`);
@@ -44,12 +47,16 @@ export function dayOffset(date: string, days: number) {
   return day.toISOString().slice(0, 10);
 }
 
-export function getHabitStreak(entries: HabitEntries, today: string, habit: "sweets" | "reading", goal: boolean) {
+export function getHabitStreak(entries: HabitEntries, today: string, habit: HabitKey) {
+  const { missed } = habitGoals[habit];
   const successfulDates = Object.keys(entries)
-    .filter((date) => date <= today && entries[date]?.[habit] === goal)
+    .filter((date) => {
+      const answer = entries[date]?.[habit];
+      return date <= today && answer != null && answer !== missed;
+    })
     .sort();
 
-  const todayAnswered = typeof entries[today]?.[habit] === "boolean";
+  const todayAnswered = entries[today]?.[habit] != null;
   const currentEnd = todayAnswered ? today : dayOffset(today, -1);
   let run = 0;
   let longest = 0;
@@ -70,7 +77,8 @@ export function getHabitBreakdown(entries: HabitEntries, today: string, days: nu
     (entry): entry is HabitEntry => Boolean(entry && entry.date >= firstDay && entry.date <= today)
   );
 
-  const habits = habitGoals.map(({ key, label, missed }) => {
+  const habits = habitKeys.map((key) => {
+    const { label, missed } = habitGoals[key];
     let answered = 0;
     let met = 0;
 
