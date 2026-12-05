@@ -2,13 +2,16 @@ package com.vamshigangadhar.expensetracker;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -18,13 +21,22 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
+
+import java.io.File;
+import java.io.IOException;
 
 public final class MainActivity extends Activity {
     private static final String APP_HOST = WebViewAssetLoader.DEFAULT_DOMAIN;
     private static final String APP_URL = "https://" + APP_HOST + "/";
+    private static final int CHOOSE_MEAL_PHOTO = 1;
 
     private WebView webView;
+    private ValueCallback<Uri[]> photoCallback;
+    private File cameraPhoto;
+    private File pendingCameraPhoto;
+    private Uri cameraUri;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,7 +62,45 @@ public final class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                if (photoCallback != null) {
+                    callback.onReceiveValue(null);
+                    return true;
+                }
+                photoCallback = callback;
+                try {
+                    if (params.isCaptureEnabled()) {
+                        File directory = new File(getCacheDir(), "diet-photos");
+                        if (!directory.isDirectory() && !directory.mkdirs()) {
+                            throw new IOException("Could not create the photo cache.");
+                        }
+                        pendingCameraPhoto = File.createTempFile("meal-", ".jpg", directory);
+                        cameraUri = FileProvider.getUriForFile(MainActivity.this,
+                                getPackageName() + ".diet-photos", pendingCameraPhoto);
+                        Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                                .putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                        camera.setClipData(ClipData.newRawUri("Meal photo", cameraUri));
+                        startActivityForResult(camera, CHOOSE_MEAL_PHOTO);
+                    } else {
+                        Intent picker = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ? new Intent(MediaStore.ACTION_PICK_IMAGES)
+                                : new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+                        startActivityForResult(picker.setType("image/*"), CHOOSE_MEAL_PHOTO);
+                    }
+                } catch (ActivityNotFoundException | IOException | SecurityException error) {
+                    discardPendingPhoto();
+                    finishPhotoChoice(null);
+                    Toast.makeText(MainActivity.this, params.isCaptureEnabled()
+                            ? "Camera unavailable. Try Choose photo." : "Photo picker unavailable.",
+                            Toast.LENGTH_SHORT).show();
+                }
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -92,6 +142,51 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != CHOOSE_MEAL_PHOTO || photoCallback == null) return;
+        Uri photo = null;
+        if (resultCode == RESULT_OK) {
+            if (cameraUri != null) {
+                if (pendingCameraPhoto.length() > 0) {
+                    if (cameraPhoto != null) cameraPhoto.delete();
+                    cameraPhoto = pendingCameraPhoto;
+                    pendingCameraPhoto = null;
+                    photo = cameraUri;
+                }
+            } else if (data != null) {
+                Uri selected = data.getData();
+                if (selected != null && "content".equals(selected.getScheme())
+                        && !(getPackageName() + ".diet-photos").equals(selected.getAuthority())) {
+                    photo = selected;
+                }
+            }
+        }
+        discardPendingPhoto();
+        finishPhotoChoice(photo);
+    }
+
+    private void finishPhotoChoice(Uri photo) {
+        ValueCallback<Uri[]> callback = photoCallback;
+        photoCallback = null;
+        if (callback != null) callback.onReceiveValue(photo == null ? null : new Uri[]{photo});
+    }
+
+    private void discardPendingPhoto() {
+        if (pendingCameraPhoto != null) pendingCameraPhoto.delete();
+        pendingCameraPhoto = null;
+        cameraUri = null;
+    }
+
+    @Override
+    protected void onDestroy() {
+        finishPhotoChoice(null);
+        discardPendingPhoto();
+        if (cameraPhoto != null) cameraPhoto.delete();
+        super.onDestroy();
     }
 
     private void openInBrowser(Uri url) {

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ClipboardCheck, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
+import { CalendarDays, ClipboardCheck, CreditCard, HandCoins, PiggyBank, Receipt, Utensils } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import API_CONFIG from "@/lib/api-config";
@@ -19,6 +19,7 @@ const trackerLinks = [
   { href: "/lending", label: "Lending", icon: HandCoins },
   { href: "/monthly-sheet", label: "Monthly Sheet", icon: CalendarDays },
   { href: "/habits", label: "Habits", icon: ClipboardCheck },
+  { href: "/diet", label: "Diet", icon: Utensils },
 ];
 
 interface AuthWrapperProps {
@@ -149,7 +150,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
               Sign out
             </Button>
           </div>
-          <nav aria-label="Trackers" className="col-span-2 row-start-2 grid grid-cols-6 gap-1 pb-1.5 sm:flex sm:gap-2 min-[1120px]:col-span-1 min-[1120px]:col-start-2 min-[1120px]:row-start-1 min-[1120px]:justify-center min-[1120px]:py-1.5">
+          <nav aria-label="Trackers" className="col-span-2 row-start-2 grid grid-cols-7 gap-1 pb-1.5 sm:flex sm:gap-2 min-[1120px]:col-span-1 min-[1120px]:col-start-2 min-[1120px]:row-start-1 min-[1120px]:justify-center min-[1120px]:py-1.5">
             {trackerLinks.map(({ href, label, icon: Icon }) => {
               const isActive = activeTab === "dashboard" && pathname === href;
               return (

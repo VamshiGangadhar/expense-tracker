@@ -10,6 +10,7 @@ import SavingsTracker from "@/components/savings-tracker";
 import LendingTracker from "@/components/lending-tracker";
 import MonthlyExpenseSheet from "@/components/monthly-expense-sheet";
 import DailyHabits from "@/components/daily-habits";
+import DietTracker from "@/components/diet-tracker";
 
 export default function AuthenticatedApp() {
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -46,6 +47,8 @@ export default function AuthenticatedApp() {
         return <MonthlyExpenseSheet />;
       case "/habits":
         return <DailyHabits studyMode={studyMode} />;
+      case "/diet":
+        return <DietTracker />;
       default:
         return <ExpenseTracker />;
     }
