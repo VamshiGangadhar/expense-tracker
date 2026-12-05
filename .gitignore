@@ -16,6 +16,17 @@
 # production
 /build
 
+# Android build files and local signing key
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.signing/
+
+# Xcode build files and local settings
+/ios/build/
+xcuserdata/
+
 # misc
 .DS_Store
 *.pem

@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+
+def websiteRoot = rootProject.projectDir.parentFile
+def websiteExport = new File(websiteRoot, 'out')
+def websiteAssets = layout.buildDirectory.dir('generated/websiteAssets')
+
+def exportWebsite = tasks.register('exportWebsite', Exec) {
+    workingDir websiteRoot
+    environment 'EXPENSE_TRACKER_MOBILE', '1'
+    if (System.getProperty('os.name').startsWith('Windows')) {
+        commandLine 'cmd', '/c', 'npm', 'run', 'build'
+    } else {
+        commandLine 'npm', 'run', 'build'
+    }
+    inputs.files(fileTree(websiteRoot) {
+        include 'app/**', 'components/**', 'lib/**', 'public/**', '.env*'
+        include 'package*.json', 'next.config.mjs', 'postcss.config.mjs'
+        include 'tailwind.config.ts', 'tsconfig.json', '.eslintrc.json'
+    })
+    outputs.dir websiteExport
+}
+
+def copyWebsite = tasks.register('copyWebsite', Sync) {
+    dependsOn exportWebsite
+    from websiteExport
+    into websiteAssets.map { it.dir('website') }
+}
+
+android {
+    namespace = 'com.vamshigangadhar.expensetracker'
+    compileSdk = 36
+    buildToolsVersion = '36.0.0'
+
+    defaultConfig {
+        applicationId = 'com.vamshigangadhar.expensetracker'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 3
+        versionName = '0.1.2'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDir websiteAssets
+
+    androidResources {
+        // Keep Next.js assets in the _next directory.
+        ignoreAssetsPattern = '!.git:!.DS_Store'
+    }
+}
+
+android.applicationVariants.matching { it.buildType.name == 'debug' }.all { variant ->
+    variant.outputs.all { output ->
+        output.outputFileName = 'My Tracker.apk'
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn copyWebsite
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

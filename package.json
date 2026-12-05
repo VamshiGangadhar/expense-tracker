@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:android": "cd android && ./gradlew assembleDebug",
+    "build:ios": "npm run build:ios:assets && xcodebuild -project ios/MyTracker.xcodeproj -scheme MyTracker -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build",
+    "build:ios:assets": "EXPENSE_TRACKER_MOBILE=1 npm run build",
     "start": "next start",
     "lint": "next lint"
   },
