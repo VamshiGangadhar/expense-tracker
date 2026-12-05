@@ -5,18 +5,34 @@ export const gymOptions = [
   { value: "both", label: "Both" },
 ] as const;
 
-export const booleanHabits = [
+const commonHabits = [
   { key: "breakfast", label: "Had breakfast" },
   { key: "sweets", label: "Ate sweets" },
   { key: "junkFood", label: "Ate junk food" },
   { key: "overspent", label: "Overspent" },
+] as const;
+
+const regularHabits = [
+  ...commonHabits,
   { key: "reading", label: "Read a book" },
   { key: "skillDevelopment", label: "Practiced a skill" },
 ] as const;
 
+const studyHabits = [
+  ...commonHabits,
+  { key: "studyPortionCompleted", label: "Finished your study plan?" },
+  { key: "mcqsDone", label: "Did MCQs?" },
+] as const;
+
+export function getBooleanHabits(studyMode: boolean) {
+  return studyMode ? studyHabits : regularHabits;
+}
+
 type GymSession = (typeof gymOptions)[number]["value"];
-export type HabitAnswers = Record<(typeof booleanHabits)[number]["key"], boolean | null> & {
+type BooleanHabit = (typeof regularHabits | typeof studyHabits)[number]["key"];
+export type HabitAnswers = Record<BooleanHabit, boolean | null> & {
   gym: GymSession | null;
+  studyProgress: number | null;
   note: string;
 };
 export type HabitEntry = HabitAnswers & { date: string };
@@ -24,7 +40,7 @@ export type HabitEntries = Partial<Record<string, HabitEntry | null>>;
 
 export const firstHabitDate = "1000-01-01";
 
-type HabitKey = Exclude<keyof HabitAnswers, "note">;
+type HabitKey = BooleanHabit | "gym";
 
 const habitGoals = {
   gym: { label: "Went to the gym", missed: "no" },
@@ -34,8 +50,9 @@ const habitGoals = {
   overspent: { label: "Stayed within budget", missed: true },
   reading: { label: "Read a book", missed: false },
   skillDevelopment: { label: "Practiced a skill", missed: false },
+  studyPortionCompleted: { label: "Finished the study plan", missed: false },
+  mcqsDone: { label: "Did MCQs", missed: false },
 } satisfies { [Key in HabitKey]: { label: string; missed: NonNullable<HabitAnswers[Key]> } };
-const habitKeys = Object.keys(habitGoals) as HabitKey[];
 
 export function calendarDay(date: string) {
   return new Date(`${date}T00:00:00Z`);
@@ -71,12 +88,13 @@ export function getHabitStreak(entries: HabitEntries, today: string, habit: Habi
   return { current: lastSuccess === currentEnd ? run : 0, longest };
 }
 
-export function getHabitBreakdown(entries: HabitEntries, today: string, days: number) {
+export function getHabitBreakdown(entries: HabitEntries, today: string, days: number, studyMode: boolean) {
   const firstDay = dayOffset(today, 1 - days);
   const checkIns = Object.values(entries).filter(
     (entry): entry is HabitEntry => Boolean(entry && entry.date >= firstDay && entry.date <= today)
   );
 
+  const habitKeys = ["gym", ...getBooleanHabits(studyMode).map(({ key }) => key)] as const;
   const habits = habitKeys.map((key) => {
     const { label, missed } = habitGoals[key];
     let answered = 0;

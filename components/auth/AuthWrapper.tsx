@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import axios from "axios";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, ClipboardCheck, CreditCard, HandCoins, PiggyBank, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import API_CONFIG from "@/lib/api-config";
 import Login from "./Login";
 import Signup from "./Signup";
 import Settings from "../settings/Settings";
@@ -21,21 +23,28 @@ const trackerLinks = [
 
 interface AuthWrapperProps {
   onAuthSuccess: (token: string) => void;
-  children: React.ReactNode;
+  children: (studyMode: boolean) => React.ReactNode;
 }
 
+const settingsUrl = `${API_CONFIG.BASE_URL}/api/users/settings`;
+
 export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<"login" | "signup">("login");
   const [activeTab, setActiveTab] = useState<"dashboard" | "settings">("dashboard");
   const [loading, setLoading] = useState(true);
+  const [studyMode, setStudyMode] = useState<boolean | null>(null);
+  const [studyModeError, setStudyModeError] = useState("");
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
+  const [savingStudyMode, setSavingStudyMode] = useState(false);
   const pathname = usePathname();
+  const needsSettings = activeTab === "settings" || pathname === "/habits";
 
   useEffect(() => {
     const checkAuthStatus = async () => {
       const token = localStorage.getItem("expense_tracker_token");
       if (token) {
-        setIsAuthenticated(true);
+        setToken(token);
         onAuthSuccess(token);
       }
       setLoading(false);
@@ -43,20 +52,63 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
     checkAuthStatus();
   }, [onAuthSuccess]);
 
+  useEffect(() => {
+    if (!token || !needsSettings || studyMode !== null) return;
+
+    const controller = new AbortController();
+    axios.get<{ studyMode: boolean }>(settingsUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+      timeout: 15000,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) {
+        setStudyMode(data.studyMode);
+        setStudyModeError("");
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setStudyModeError("Could not load Study mode.");
+    });
+    return () => controller.abort();
+  }, [needsSettings, settingsAttempt, studyMode, token]);
+
+  function retrySettings() {
+    setStudyModeError("");
+    setSettingsAttempt((attempt) => attempt + 1);
+  }
+
+  async function saveStudyMode(enabled: boolean) {
+    setSavingStudyMode(true);
+    setStudyModeError("");
+    try {
+      const { data } = await axios.put<{ studyMode: boolean }>(settingsUrl, { studyMode: enabled }, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 15000,
+      });
+      if (localStorage.getItem("expense_tracker_token") === token) setStudyMode(data.studyMode);
+    } catch {
+      if (localStorage.getItem("expense_tracker_token") === token) setStudyModeError("Could not save Study mode.");
+    } finally {
+      if (localStorage.getItem("expense_tracker_token") === token) setSavingStudyMode(false);
+    }
+  }
+
   const handleAuthSuccess = (token: string) => {
-    setIsAuthenticated(true);
+    setToken(token);
     onAuthSuccess(token);
   };
 
   const handleLogout = () => {
     localStorage.removeItem("expense_tracker_token");
     localStorage.removeItem("expense_tracker_user");
-    setIsAuthenticated(false);
+    setToken(null);
+    setStudyMode(null);
+    setStudyModeError("");
+    setSavingStudyMode(false);
   };
 
   if (loading) return <div className="flex justify-center p-10">Loading...</div>;
 
-  if (!isAuthenticated) {
+  if (!token) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-gray-100 px-4 py-8">
         <div className="w-full max-w-md">
@@ -69,6 +121,8 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
       </div>
     );
   }
+
+  const loadingHabits = pathname === "/habits" && (savingStudyMode || (studyMode === null && !studyModeError));
 
   return (
     <div className="min-h-dvh bg-gray-50">
@@ -118,7 +172,24 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
         </div>
       </header>
 
-      <main>{activeTab === "settings" ? <Settings /> : children}</main>
+      <main>
+        {activeTab === "settings" ? (
+          <Settings studyMode={studyMode} savingStudyMode={savingStudyMode} studyModeError={studyModeError}
+            onStudyModeChange={saveStudyMode} onRetryStudyMode={retrySettings} />
+        ) : loadingHabits ? (
+          <p role="status" className="mx-auto max-w-5xl p-4 text-sm text-gray-600">Loading habit settings…</p>
+        ) : (
+          <>
+            {pathname === "/habits" && studyMode === null && (
+              <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 pt-3 sm:px-6">
+                <p role="alert" className="text-sm text-red-700">{studyModeError}</p>
+                <Button type="button" variant="outline" onClick={retrySettings}>Retry settings</Button>
+              </div>
+            )}
+            {children(studyMode ?? false)}
+          </>
+        )}
+      </main>
     </div>
   );
 }

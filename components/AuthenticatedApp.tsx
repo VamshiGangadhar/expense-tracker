@@ -28,23 +28,13 @@ export default function AuthenticatedApp() {
     if (authToken) {
       // Set default authorization header for all axios requests
       axios.defaults.headers.common["Authorization"] = `Bearer ${authToken}`;
-      console.log(
-        "Set authorization header:",
-        `Bearer ${authToken.substring(0, 20)}...`
-      );
     } else {
       // Remove authorization header
       delete axios.defaults.headers.common["Authorization"];
-      console.log("Removed authorization header");
     }
   }, [authToken]);
 
-  const handleAuthSuccess = (token: string) => {
-    console.log("Auth success, setting token:", token.substring(0, 20) + "...");
-    setAuthToken(token);
-  };
-
-  const renderContent = () => {
+  const renderContent = (studyMode: boolean) => {
     switch (pathname) {
       case "/emi":
         return <EMITracker />;
@@ -55,15 +45,15 @@ export default function AuthenticatedApp() {
       case "/monthly-sheet":
         return <MonthlyExpenseSheet />;
       case "/habits":
-        return <DailyHabits />;
+        return <DailyHabits studyMode={studyMode} />;
       default:
         return <ExpenseTracker />;
     }
   };
 
   return (
-    <AuthWrapper onAuthSuccess={handleAuthSuccess}>
-      {renderContent()}
+    <AuthWrapper onAuthSuccess={setAuthToken}>
+      {renderContent}
     </AuthWrapper>
   );
 }

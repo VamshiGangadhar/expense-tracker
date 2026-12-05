@@ -13,16 +13,20 @@ function dayCount(days: number) {
 type HabitHistoryProps = {
   entries: HabitEntries;
   today: string;
+  studyMode: boolean;
   status: "loading" | "ready" | "error";
   onRetry: () => void;
 };
 
-export function HabitStreaks({ entries, today, status, onRetry }: HabitHistoryProps) {
+export function HabitStreaks({ entries, today, studyMode, status, onRetry }: HabitHistoryProps) {
   const streaks = useMemo(() => [
     { label: "No-sugar streak", ...getHabitStreak(entries, today, "sweets") },
-    { label: "Reading streak", ...getHabitStreak(entries, today, "reading") },
+    {
+      label: studyMode ? "Study goal streak" : "Reading streak",
+      ...getHabitStreak(entries, today, studyMode ? "studyPortionCompleted" : "reading"),
+    },
     { label: "Gym streak", ...getHabitStreak(entries, today, "gym") },
-  ], [entries, today]);
+  ], [entries, today, studyMode]);
 
   return (
     <section aria-label="Habit streaks" className="mb-3 min-h-[68px] rounded-xl border border-tracker-sky/50 bg-tracker-mist sm:mb-4">
@@ -50,9 +54,9 @@ export function HabitStreaks({ entries, today, status, onRetry }: HabitHistoryPr
   );
 }
 
-export default function HabitAnalysis({ entries, today, status, onRetry }: HabitHistoryProps) {
+export default function HabitAnalysis({ entries, today, studyMode, status, onRetry }: HabitHistoryProps) {
   const [period, setPeriod] = useState<(typeof periods)[number]>(30);
-  const { daysLogged, habits } = useMemo(() => getHabitBreakdown(entries, today, period), [entries, period, today]);
+  const { daysLogged, habits } = useMemo(() => getHabitBreakdown(entries, today, period, studyMode), [entries, period, today, studyMode]);
 
   return (
     <section aria-labelledby="habit-analysis" className="mt-5 rounded-xl border border-gray-200 bg-white">
