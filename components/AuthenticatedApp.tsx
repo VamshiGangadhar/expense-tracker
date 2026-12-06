@@ -11,6 +11,7 @@ import LendingTracker from "@/components/lending-tracker";
 import MonthlyExpenseSheet from "@/components/monthly-expense-sheet";
 import DailyHabits from "@/components/daily-habits";
 import DietTracker from "@/components/diet-tracker";
+import WorkoutTracker from "@/components/workout-tracker";
 
 export default function AuthenticatedApp() {
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export default function AuthenticatedApp() {
     }
   }, [authToken]);
 
-  const renderContent = (studyMode: boolean) => {
+  const renderContent: React.ComponentProps<typeof AuthWrapper>["children"] = (studyMode, measurements, onMeasurementsChange) => {
     switch (pathname) {
       case "/emi":
         return <EMITracker />;
@@ -49,6 +50,8 @@ export default function AuthenticatedApp() {
         return <DailyHabits studyMode={studyMode} />;
       case "/diet":
         return <DietTracker />;
+      case "/workouts":
+        return <WorkoutTracker measurements={measurements} onMeasurementsChange={onMeasurementsChange} />;
       default:
         return <ExpenseTracker />;
     }
