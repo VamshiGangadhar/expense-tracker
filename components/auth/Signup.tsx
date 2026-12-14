@@ -7,15 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import API_CONFIG from "@/lib/api-config";
+import { authErrorMessage, storeAuthSession, type AuthSession } from "@/lib/auth-session";
 
 interface SignupProps {
   onSwitchToLogin: () => void;
   onSignupSuccess: (token: string) => void;
+  googleAction?: React.ReactNode;
 }
 
 export default function Signup({
   onSwitchToLogin,
   onSignupSuccess,
+  googleAction,
 }: SignupProps) {
   const [formData, setFormData] = useState({
     username: "",
@@ -34,71 +37,35 @@ export default function Signup({
     }));
   };
 
-  const validateForm = () => {
-    if (
-      !formData.username ||
-      !formData.email ||
-      !formData.password ||
-      !formData.confirmPassword
-    ) {
-      setError("All fields are required");
-      return false;
-    }
-
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match");
-      return false;
-    }
-
-    if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters long");
-      return false;
-    }
-
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      setError("Please enter a valid email address");
-      return false;
-    }
-
-    return true;
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
+    if (loading) return;
 
-    if (!validateForm()) {
-      return;
+    const username = formData.username.trim();
+    const email = formData.email.trim().toLowerCase();
+    const { password, confirmPassword } = formData;
+    if (username.length < 3 || username.length > 30) {
+      return setError("Enter a username with 3 to 30 characters.");
     }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setError("Enter a valid email address.");
+    }
+    if (password.length < 6) return setError("Enter a password with at least 6 characters.");
+    if (password !== confirmPassword) return setError("Passwords do not match.");
 
+    setError("");
     setLoading(true);
 
     try {
-      const response = await axios.post(
+      const { data } = await axios.post<AuthSession>(
         `${API_CONFIG.BASE_URL}/api/users/register`,
-        {
-          username: formData.username,
-          email: formData.email,
-          password: formData.password,
-        }
+        { username, email, password },
+        { timeout: 15000 }
       );
-
-      if (response.data.success && response.data.token) {
-        // Store token in localStorage
-        localStorage.setItem("expense_tracker_token", response.data.token);
-        onSignupSuccess(response.data.token);
-      } else {
-        setError("Registration failed. Please try again.");
-      }
-    } catch (err: unknown) {
-      console.error("Signup error:", err);
-      if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else {
-        setError("Registration failed. Please try again.");
-      }
+      storeAuthSession(data);
+      onSignupSuccess(data.token);
+    } catch (error) {
+      setError(authErrorMessage(error, "Could not create your account. Try again."));
     } finally {
       setLoading(false);
     }
@@ -115,9 +82,9 @@ export default function Signup({
         </p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {error && (
-            <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+            <div role="alert" className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
               {error}
             </div>
           )}
@@ -128,6 +95,9 @@ export default function Signup({
               id="username"
               name="username"
               type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               value={formData.username}
               onChange={handleInputChange}
               placeholder="Enter your username"
@@ -141,6 +111,9 @@ export default function Signup({
               id="email"
               name="email"
               type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               value={formData.email}
               onChange={handleInputChange}
               placeholder="Enter your email"
@@ -154,6 +127,7 @@ export default function Signup({
               id="password"
               name="password"
               type="password"
+              autoComplete="new-password"
               value={formData.password}
               onChange={handleInputChange}
               placeholder="Enter your password"
@@ -167,6 +141,7 @@ export default function Signup({
               id="confirmPassword"
               name="confirmPassword"
               type="password"
+              autoComplete="new-password"
               value={formData.confirmPassword}
               onChange={handleInputChange}
               placeholder="Confirm your password"
@@ -178,19 +153,18 @@ export default function Signup({
             {loading ? "Creating Account..." : "Sign Up"}
           </Button>
 
-          <div className="text-center">
-            <p className="text-gray-600">
-              Already have an account?{" "}
-              <button
-                type="button"
-                onClick={onSwitchToLogin}
-                className="text-blue-600 hover:text-blue-800 underline"
-              >
-                Login here
-              </button>
-            </p>
-          </div>
         </form>
+        {googleAction}
+        <p className="mt-4 text-center text-gray-600">
+          Already have an account?{" "}
+          <button
+            type="button"
+            onClick={onSwitchToLogin}
+            className="text-blue-600 hover:text-blue-800 underline"
+          >
+            Login here
+          </button>
+        </p>
       </CardContent>
     </Card>
   );

@@ -1,66 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import axios from "axios";
+import { useReducer, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import API_CONFIG from "@/lib/api-config";
 import { cn } from "@/lib/utils";
 import { formatWorkoutNumber, localWorkoutDate, type BodyMeasurements } from "@/lib/workouts";
-import { countChecked, planDateOffset, weekStart, type PlannedSession, type WorkoutWeek } from "@/lib/weekly-workouts";
+import { countChecked, planDateOffset, weekStart } from "@/lib/weekly-workouts";
+import { useWorkoutWeek } from "@/lib/use-workout-week";
+import type { WorkoutHistory } from "@/lib/workout-insights";
+import { readWorkoutDetails, workoutDeviceKey } from "@/lib/workout-device-details";
 import WeeklyWorkoutDay from "./weekly-workout-day";
 import WorkoutMeasurements from "./workout-measurements";
 
 const weekLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const displayDate = (date: string) => weekLabel.format(new Date(`${date}T00:00:00Z`));
 
-export default function WeeklyWorkoutPlan({ measurements, initialDate, onMeasurementsChange }: {
+export default function WeeklyWorkoutPlan({ measurements, initialDate, history, onHistoryChange, onMeasurementsChange }: {
   measurements: BodyMeasurements | null;
   initialDate?: string;
+  history: WorkoutHistory;
+  onHistoryChange: (source: "server" | "device") => void;
   onMeasurementsChange: (measurements: BodyMeasurements) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState(() => initialDate ?? localWorkoutDate());
-  const [week, setWeek] = useState<{ start: string; data: WorkoutWeek } | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const [, refreshDeviceProgress] = useReducer((value: number) => value + 1, 0);
   const start = weekStart(selected);
   const today = localWorkoutDate();
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setError("");
-    axios.get<WorkoutWeek>(`${API_CONFIG.BASE_URL}/api/workouts/schedule/week`, {
-      params: { start },
-      headers: { Authorization: `Bearer ${localStorage.getItem("expense_tracker_token")}` },
-      timeout: 15000, signal: controller.signal,
-    }).then(({ data }) => {
-      if (!controller.signal.aborted) setWeek({ start, data });
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Could not load the weekly workout plan.");
-    });
-    return () => controller.abort();
-  }, [attempt, start]);
-
-  const onSaved = useCallback((session: PlannedSession) => {
-    setWeek((current) => {
-      if (!current || weekStart(session.date) !== current.start) return current;
-      const known = current.data.sessions.find(({ date }) => date === session.date);
-      if (known && known.revision > session.revision) return current;
-      return {
-        ...current,
-        data: { ...current.data, sessions: [...current.data.sessions.filter(({ date }) => date !== session.date), session] },
-      };
-    });
-  }, []);
-
-  const current = week?.start === start ? week.data : null;
+  const { week: current, failed, retry, updateSession } = useWorkoutWeek(start);
   const calendar = current?.plan.days.map((day, index) => {
     const date = planDateOffset(start, index);
     const session = current.sessions.find((entry) => entry.date === date);
-    return { date, day, session };
+    const { finishedOnDevice } = readWorkoutDetails(workoutDeviceKey(current.accountId, current.plan.id, date));
+    return { date, day, session, finished: session?.completed === true || finishedOnDevice };
   });
   const chosen = calendar?.find(({ date }) => date === selected);
-  const daysDone = current?.sessions.filter(({ completed }) => completed).length ?? 0;
+  const daysDone = calendar?.filter(({ finished }) => finished).length ?? 0;
   const itemsDone = current?.sessions.reduce((total, session) => total + countChecked(session.slots), 0) ?? 0;
   const cardioMinutes = current?.sessions.reduce((total, session) => total + (session.cardioMinutes ?? 0), 0) ?? 0;
   const plannedItems = calendar?.reduce((total, { day }) => total + day.slots.reduce((count, target) => count + target.sets, 0), 0) ?? 0;
@@ -91,9 +65,8 @@ export default function WeeklyWorkoutPlan({ measurements, initialDate, onMeasure
         {calendar ? (
           <>
             <div className="grid grid-cols-7 gap-1 sm:gap-2">
-              {calendar.map(({ date, day, session }) => {
+              {calendar.map(({ date, day, session, finished }) => {
                 const active = date === selected;
-                const finished = session?.completed === true;
                 const started = Boolean(session && countChecked(session.slots));
                 return (
                   <button key={date} type="button" aria-pressed={active} aria-current={date === today ? "date" : undefined}
@@ -133,17 +106,18 @@ export default function WeeklyWorkoutPlan({ measurements, initialDate, onMeasure
               </p>
             )}
           </>
-        ) : error ? (
+        ) : failed ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
-            <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>Retry</Button>
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">Could not load the weekly workout plan.</p>
+            <Button type="button" variant="outline" onClick={retry}>Retry</Button>
           </div>
         ) : <p role="status" className="py-4 text-sm text-gray-600 dark:text-slate-400">Loading workout plan…</p>}
       </section>
 
       {current && chosen && (
-        <WeeklyWorkoutDay key={chosen.date} accountId={current.accountId} plan={current.plan} day={chosen.day}
-          date={chosen.date} session={chosen.session} profileWeight={measurements?.bodyWeightKg} onSaved={onSaved} />
+        <WeeklyWorkoutDay key={`${current.accountId}:${current.plan.id}:${chosen.date}`} accountId={current.accountId} plan={current.plan} day={chosen.day}
+          date={chosen.date} session={chosen.session} profileWeight={measurements?.bodyWeightKg} onSaved={updateSession}
+          history={history} onHistoryChange={onHistoryChange} onDeviceFinish={refreshDeviceProgress} />
       )}
       {current && (
         <p className="px-1 text-xs text-gray-600 dark:text-slate-400">

@@ -12,6 +12,9 @@ import MonthlyExpenseSheet from "@/components/monthly-expense-sheet";
 import DailyHabits from "@/components/daily-habits";
 import DietTracker from "@/components/diet-tracker";
 import WorkoutTracker from "@/components/workout-tracker";
+import TodoList from "@/components/todo-list";
+import WaterTracker from "@/components/water-tracker";
+import { deviceAccountId } from "@/lib/device-account";
 
 export default function AuthenticatedApp() {
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -50,8 +53,18 @@ export default function AuthenticatedApp() {
         return <DailyHabits studyMode={studyMode} />;
       case "/diet":
         return <DietTracker />;
-      case "/workouts":
-        return <WorkoutTracker measurements={measurements} onMeasurementsChange={onMeasurementsChange} />;
+      case "/todo": {
+        const accountId = deviceAccountId(authToken);
+        return <TodoList key={accountId} accountId={accountId} />;
+      }
+      case "/water": {
+        const accountId = deviceAccountId(authToken);
+        return <WaterTracker key={accountId} accountId={accountId} />;
+      }
+      case "/workouts": {
+        const accountId = deviceAccountId(authToken);
+        return <WorkoutTracker key={accountId} accountId={accountId} measurements={measurements} onMeasurementsChange={onMeasurementsChange} />;
+      }
       default:
         return <ExpenseTracker />;
     }

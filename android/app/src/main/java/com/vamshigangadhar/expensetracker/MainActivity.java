@@ -29,7 +29,8 @@ import java.io.IOException;
 
 public final class MainActivity extends Activity {
     private static final String APP_HOST = WebViewAssetLoader.DEFAULT_DOMAIN;
-    private static final String APP_URL = "https://" + APP_HOST + "/";
+    private static final String APP_ORIGIN = "https://" + APP_HOST;
+    private static final String APP_URL = APP_ORIGIN + "/";
     private static final int CHOOSE_MEAL_PHOTO = 1;
 
     private WebView webView;
@@ -56,6 +57,8 @@ public final class MainActivity extends Activity {
                 .build();
 
         webView = new WebView(this);
+        new HealthReminderBridge(this).register(webView, APP_ORIGIN);
+        HealthReminderReceiver.restoreMissingAlarms(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -187,6 +190,22 @@ public final class MainActivity extends Activity {
         discardPendingPhoto();
         if (cameraPhoto != null) cameraPhoto.delete();
         super.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('tracker-reminders-resume'))", null);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == HealthReminderBridge.NOTIFICATION_PERMISSION_REQUEST && webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('tracker-reminders-resume'))", null);
+        }
     }
 
     private void openInBrowser(Uri url) {

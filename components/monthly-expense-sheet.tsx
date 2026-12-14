@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { ChevronDown, PieChart, RotateCcw, Search } from "lucide-react";
 import EditExpenseDialog, { EditExpenseButton } from "@/components/edit-expense";
+import { ExpenseRowsSkeleton, ExpenseSkeleton } from "@/components/expense-loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -212,7 +213,37 @@ export default function MonthlyExpenseSheet() {
           </div>
         </section>
 
-        {status === "loading" && <p role="status" className="mt-4 rounded-xl border bg-white p-4 text-sm text-gray-600">Loading expenses…</p>}
+        {status === "loading" && (
+          <div role="status" className="mt-3 sm:mt-4">
+            <span className="sr-only">Loading expenses…</span>
+            <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse sm:space-y-4">
+              <div className="rounded-xl border border-gray-200 bg-white">
+                <div className="flex justify-between border-b border-gray-200 px-3 py-2 sm:px-4">
+                  <ExpenseSkeleton className="h-5 w-36" />
+                  <ExpenseSkeleton className="h-5 w-20" />
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(0,1fr)_7rem_minmax(0,2fr)]">
+                  <div className="space-y-2">
+                    <ExpenseSkeleton className="h-4 w-24" />
+                    <ExpenseSkeleton className="h-6 w-32 max-w-full" />
+                  </div>
+                  <div className="size-24 rounded-full border-[12px] border-gray-200 lg:size-28" />
+                  <div className="col-span-full space-y-2 lg:col-span-1">
+                    <ExpenseSkeleton className="h-4 w-full" />
+                    <ExpenseSkeleton className="h-4 w-4/5" />
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-white">
+                <div className="flex justify-between border-b border-gray-200 px-3 py-2 sm:px-4">
+                  <ExpenseSkeleton className="h-5 w-20" />
+                  <ExpenseSkeleton className="h-5 w-28" />
+                </div>
+                <ExpenseRowsSkeleton />
+              </div>
+            </div>
+          </div>
+        )}
         {status === "error" && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4">
             <p role="alert" className="text-sm text-red-700">Could not load expenses.</p>

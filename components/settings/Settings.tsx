@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
+import ReminderSettings from "./ReminderSettings";
 import API_CONFIG from "@/lib/api-config";
 import type { BodyMeasurements } from "@/lib/workouts";
 import { useWorkoutTheme } from "@/lib/workout-theme";
@@ -98,6 +99,7 @@ export default function Settings({ trackerSettings, savingSetting, settingsError
         </label>
         <p id="workout-dark-hint" className="text-sm text-gray-600">Use a dark theme in Workouts.</p>
       </section>
+      <ReminderSettings />
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <h3 className="text-lg font-semibold mb-2">Google Integration</h3>
         <p className="text-gray-600 mb-4 text-sm">

@@ -1,26 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
-
-interface User {
-  _id: string;
-  username: string;
-}
+import { authErrorMessage, storeAuthSession, type AuthSession } from "@/lib/auth-session";
 
 interface LoginProps {
-  onLoginSuccess: (token: string, user: User) => void;
+  onLoginSuccess: (token: string) => void;
   onSwitchToSignup: () => void;
+  googleAction?: ReactNode;
 }
 
 export default function Login({
   onLoginSuccess,
   onSwitchToSignup,
+  googleAction,
 }: LoginProps) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -33,27 +31,15 @@ export default function Login({
     setError("");
 
     try {
-      const response = await axios.post(
+      const { data } = await axios.post<AuthSession>(
         `${API_CONFIG.BASE_URL}/api/users/login`,
-        {
-          username,
-          password,
-        }
+        { username: username.trim(), password },
+        { timeout: 15000 }
       );
-
-      const { token, user } = response.data;
-      localStorage.setItem("expense_tracker_token", token);
-      localStorage.setItem("expense_tracker_user", JSON.stringify(user));
-      onLoginSuccess(token, user);
+      storeAuthSession(data);
+      onLoginSuccess(data.token);
     } catch (error) {
-      console.error("Login failed:", error);
-      if (axios.isAxiosError(error)) {
-        setError(
-          error.response?.data?.error || "Login failed. Please try again."
-        );
-      } else {
-        setError("Login failed. Please try again.");
-      }
+      setError(authErrorMessage(error, "Could not sign in. Try again."));
     } finally {
       setLoading(false);
     }
@@ -75,7 +61,7 @@ export default function Login({
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
             {error && (
-              <div className="bg-red-50 border border-red-300 text-red-700 px-4 py-3 rounded">
+              <div role="alert" className="bg-red-50 border border-red-300 text-red-700 px-4 py-3 rounded">
                 {error}
               </div>
             )}
@@ -85,6 +71,9 @@ export default function Login({
               <Input
                 id="username"
                 type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
@@ -97,6 +86,7 @@ export default function Login({
               <Input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -109,6 +99,7 @@ export default function Login({
             </Button>
           </form>
 
+          {googleAction}
           <div className="mt-4 text-center">
             <p className="text-gray-600">
               Don&apos;t have an account?{" "}

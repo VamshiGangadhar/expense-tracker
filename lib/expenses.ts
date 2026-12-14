@@ -11,7 +11,7 @@ export type Expense = {
 
 export type ExpenseChanges = Partial<Pick<Expense, "description" | "amount" | "category" | "date" | "paymentMethod">>;
 
-export const expenseCategories = ["food", "transport", "utilities", "entertainment", "livingessentials", "other"];
+export const expenseCategories = ["food", "transport", "trip", "utilities", "entertainment", "livingessentials", "other"];
 export const paymentMethods = ["self", "lent", "credit-card"];
 
 export function formatExpenseLabel(value: string) {

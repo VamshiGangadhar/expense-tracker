@@ -8,6 +8,7 @@ import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
 import GmailList from "@/components/gmail/GmailList";
 import EditExpenseDialog, { EditExpenseButton } from "@/components/edit-expense";
+import { ExpenseRowsSkeleton, ExpenseSkeleton } from "@/components/expense-loading";
 import { Expense, expenseCategories, formatExpenseLabel, paymentMethods } from "@/lib/expenses";
 
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -19,6 +20,8 @@ const monthOptions = Array.from({ length: 12 }, (_, month) => ({
   label: monthName.format(new Date(Date.UTC(2000, month))),
 }));
 const inputClass = "mt-1 h-11 border-gray-300 focus-visible:border-tracker-deep focus-visible:ring-tracker-sky focus-visible:ring-offset-0";
+const contentClass = "mx-auto max-w-6xl space-y-3 px-4 pb-8 pt-3 sm:space-y-4 sm:px-6 sm:pt-4 lg:px-8";
+const headingClass = "text-xl font-bold tracking-tight text-gray-900 sm:text-2xl";
 
 function sumExpenses(expenses: Expense[]) {
   return expenses.reduce((total, { amount }) => total + amount, 0);
@@ -330,7 +333,42 @@ export default function ExpenseTracker() {
   });
 
   if (loading) {
-    return <p role="status" className="px-4 py-8 text-center text-sm text-gray-600">Loading expenses…</p>;
+    return (
+      <div className="min-h-dvh bg-gray-100">
+        <div className={contentClass}>
+          <h1 className={`flex h-11 items-center ${headingClass}`}>Expenses</h1>
+          <div role="status" className="space-y-3 sm:space-y-4">
+            <span className="sr-only">Loading expenses…</span>
+            <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse sm:space-y-4">
+              <div className="grid grid-cols-3 divide-x divide-gray-200 rounded-xl border border-gray-200 bg-white">
+                {comparison.map(({ label }) => (
+                  <div key={label} className="space-y-1.5 px-2 py-2.5 sm:px-4">
+                    <ExpenseSkeleton className="h-3 w-2/3 max-w-20" />
+                    <ExpenseSkeleton className="h-5 w-4/5 max-w-24" />
+                    <ExpenseSkeleton className="h-3 w-1/2 max-w-16" />
+                  </div>
+                ))}
+              </div>
+              <ExpenseSkeleton className="h-11 w-full" />
+              <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+                <div className="rounded-xl border border-gray-200 bg-white">
+                  <div className="flex justify-between border-b border-gray-200 px-3 py-2 sm:px-4">
+                    <ExpenseSkeleton className="h-5 w-24" />
+                    <ExpenseSkeleton className="h-5 w-16" />
+                  </div>
+                  <ExpenseRowsSkeleton />
+                </div>
+                <div className="hidden space-y-3 rounded-xl border border-gray-200 bg-white p-3 lg:block">
+                  <ExpenseSkeleton className="h-5 w-28" />
+                  <ExpenseSkeleton className="h-4 w-full" />
+                  <ExpenseSkeleton className="h-4 w-4/5" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
   if (error) {
     return (
@@ -343,9 +381,9 @@ export default function ExpenseTracker() {
 
   return (
     <div className="min-h-dvh bg-gray-100">
-      <div className="mx-auto max-w-6xl space-y-3 px-4 pb-8 pt-3 sm:space-y-4 sm:px-6 sm:pt-4 lg:px-8">
+      <div className={contentClass}>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Expenses</h1>
+          <h1 className={headingClass}>Expenses</h1>
           <Button
             ref={addButtonRef}
             type="button"

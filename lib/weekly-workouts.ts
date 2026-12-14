@@ -30,7 +30,25 @@ export type DayProgress = {
 };
 export type PlannedSession = DayProgress & { date: string; id: string; revision: number };
 export type WorkoutWeek = { plan: WeeklyPlan; sessions: PlannedSession[]; accountId: string };
+export type WorkoutDayDraft = { revision: number; progress: DayProgress };
 export type PersonalRecord = { name: string; date: string; set: { weightKg: number; reps: number } };
+
+export function workoutDraftKey(accountId: string, planId: string, date: string) {
+  return `weekly-workout:${accountId}:${planId}:${date}`;
+}
+
+export function readWorkoutDraft(key: string, day: PlanDay): WorkoutDayDraft | null {
+  try {
+    const value = sessionStorage.getItem(key);
+    const draft: WorkoutDayDraft | null = value ? JSON.parse(value) : null;
+    if (draft && Number.isInteger(draft.revision) && Array.isArray(draft.progress?.slots)
+        && draft.progress.slots.length === day.slots.length && draft.progress.slots.every((slot) =>
+          typeof slot?.exercise === "string" && Array.isArray(slot.sets) && slot.sets.every((set) => set != null))) return draft;
+  } catch {
+    // Browser storage can be unavailable.
+  }
+  return null;
+}
 
 export function planDateOffset(value: string, days: number) {
   const date = new Date(`${value}T00:00:00Z`);

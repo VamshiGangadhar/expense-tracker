@@ -48,8 +48,12 @@ const focusByExercise: Readonly<Record<string, readonly Muscle[] | undefined>> =
   cycling: ["quadriceps"],
 };
 
+export function workoutMuscles(exerciseId: string, group: string) {
+  return focusByExercise[exerciseId] ?? focusByGroup[group] ?? [];
+}
+
 export function getWorkoutMuscleFocus(exerciseId: string, group: string) {
-  return (focusByExercise[exerciseId] ?? focusByGroup[group] ?? []).map((muscle) => ({
+  return workoutMuscles(exerciseId, group).map((muscle) => ({
     label: muscleLabels[muscle],
     image: `/workout-images/muscles/${muscle}.webp`,
   }));

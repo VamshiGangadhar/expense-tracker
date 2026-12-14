@@ -4,10 +4,12 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ClipboardCheck, CreditCard, Dumbbell, HandCoins, HeartPulse, PiggyBank, Receipt, Settings as SettingsIcon, Utensils, Wallet } from "lucide-react";
+import { CalendarDays, ClipboardCheck, CreditCard, Droplet, Dumbbell, HandCoins, HeartPulse, ListTodo, PiggyBank, Receipt, Settings as SettingsIcon, Utensils, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import API_CONFIG from "@/lib/api-config";
+import { setWaterAccount } from "@/lib/android-health";
+import { deviceAccountId } from "@/lib/device-account";
 import type { BodyMeasurements } from "@/lib/workouts";
 import Login from "./Login";
 import Signup from "./Signup";
@@ -35,10 +37,12 @@ interface AuthWrapperProps {
   ) => React.ReactNode;
 }
 
+const waterTracker = { href: "/water", label: "Water", icon: Droplet };
 const workoutTracker = { href: "/workouts", label: "Workouts", icon: Dumbbell };
 const trackerGroups = [
   { href: "/", label: "Money", icon: Wallet },
   { href: "/habits", label: "Health", icon: HeartPulse },
+  { href: "/todo", label: "To-do", icon: ListTodo },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
@@ -48,6 +52,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   const [token, setToken] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(true);
+  const [waterAvailable, setWaterAvailable] = useState(false);
   const [userSettings, setUserSettings] = useState<TrackerSettings | null>(null);
   const [settingsError, setSettingsError] = useState("");
   const [settingsAttempt, setSettingsAttempt] = useState(0);
@@ -58,6 +63,8 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   useEffect(() => {
     const checkAuthStatus = async () => {
       const token = localStorage.getItem("expense_tracker_token");
+      setWaterAvailable(Boolean(window.trackerReminders));
+      setWaterAccount(deviceAccountId(token));
       if (token) {
         setToken(token);
         onAuthSuccess(token);
@@ -113,11 +120,13 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   }
 
   const handleAuthSuccess = (token: string) => {
+    setWaterAccount(deviceAccountId(token));
     setToken(token);
     onAuthSuccess(token);
   };
 
   const handleLogout = () => {
+    setWaterAccount(null);
     localStorage.removeItem("expense_tracker_token");
     localStorage.removeItem("expense_tracker_user");
     setToken(null);
@@ -145,10 +154,11 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
   const workoutPage = pathname === workoutTracker.href;
   const habitPage = pathname === "/habits";
   const settingsPage = pathname === "/settings";
-  const healthPage = workoutPage || healthTrackers.some(({ href }) => pathname === href);
-  const currentGroup = settingsPage ? "Settings" : healthPage ? "Health" : "Money";
+  const todoPage = pathname === "/todo";
+  const healthPage = workoutPage || pathname === waterTracker.href || healthTrackers.some(({ href }) => pathname === href);
+  const currentGroup = settingsPage ? "Settings" : todoPage ? "To-do" : healthPage ? "Health" : "Money";
   const visibleTrackers = healthPage
-    ? workoutEnabled ? [...healthTrackers, workoutTracker] : healthTrackers
+    ? [...healthTrackers, ...(waterAvailable ? [waterTracker] : []), ...(workoutEnabled ? [workoutTracker] : [])]
     : moneyTrackers;
   const loadingPageSettings = (workoutPage || habitPage) && userSettings === null && !settingsError;
 
@@ -167,10 +177,10 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
               Sign out
             </Button>
           </div>
-          {!settingsPage && (
+          {!settingsPage && !todoPage && (
             <nav aria-label={`${currentGroup} trackers`} className={cn(
               "grid gap-1 pb-1.5 sm:flex sm:gap-2",
-              healthPage ? workoutEnabled ? "grid-cols-3" : "grid-cols-2" : "grid-cols-5"
+              healthPage ? { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" }[visibleTrackers.length] : "grid-cols-5"
             )}>
               {visibleTrackers.map(({ href, label, icon: Icon }) => (
                 <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
@@ -222,7 +232,7 @@ export default function AuthWrapper({ onAuthSuccess, children }: AuthWrapperProp
         )}
       </main>
       <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid min-h-16 max-w-lg grid-cols-3 items-center gap-1 px-3">
+        <div className="mx-auto grid min-h-16 max-w-lg grid-cols-4 items-center gap-1 px-3">
           {trackerGroups.map(({ href, label, icon: Icon }) => (
             <Link key={label} href={href} aria-current={currentGroup === label ? "true" : undefined}
               className={cn(

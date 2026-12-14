@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { ChevronDown, Dumbbell, Plus, Repeat2, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,12 @@ import {
   type BodyMeasurements, type Workout, type WorkoutExercise, type WorkoutPage,
 } from "@/lib/workouts";
 import WorkoutProgress from "./workout-progress";
+import WorkoutMuscleCoverage from "./workout-muscle-coverage";
 import WeeklyWorkoutPlan from "./weekly-workout-plan";
 import WorkoutNumberEdit from "./workout-number-edit";
 import { useWorkoutTheme } from "@/lib/workout-theme";
+import { readDeviceWorkoutRecords, withDeviceWorkouts } from "@/lib/workout-device-details";
+import type { WorkoutHistory } from "@/lib/workout-insights";
 
 const workoutsUrl = `${API_CONFIG.BASE_URL}/api/workouts`;
 
@@ -79,14 +82,18 @@ function message(error: unknown, fallback: string) {
   return axios.isAxiosError<{ error?: string }>(error) ? error.response?.data?.error ?? fallback : fallback;
 }
 
-export default function WorkoutTracker({ measurements, onMeasurementsChange }: {
+export default function WorkoutTracker({ accountId, measurements, onMeasurementsChange }: {
+  accountId: string | null;
   measurements: BodyMeasurements | null;
   onMeasurementsChange: (measurements: BodyMeasurements) => Promise<boolean>;
 }) {
   const [view, setView] = useState<"plan" | "log" | "progress">("plan");
   const [planDate, setPlanDate] = useState<string>();
   const { dark } = useWorkoutTheme();
-  const [workouts, setWorkouts] = useState<Workout[]>([]);
+  const [remoteWorkouts, setWorkouts] = useState<Workout[]>([]);
+  const [deviceRecords, setDeviceRecords] = useState(() => readDeviceWorkoutRecords(accountId));
+  const workouts = useMemo(() => withDeviceWorkouts(accountId, remoteWorkouts, deviceRecords),
+    [accountId, remoteWorkouts, deviceRecords]);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -97,11 +104,13 @@ export default function WorkoutTracker({ measurements, onMeasurementsChange }: {
   const [saveError, setSaveError] = useState("");
   const [status, setStatus] = useState("");
   const draftHeading = useRef<HTMLHeadingElement>(null);
+  const olderRequest = useRef<AbortController | null>(null);
   const draftKey = draft?._id;
 
   useEffect(() => {
     const request = new AbortController();
     setLoading(true);
+    setLoadingOlder(false);
     setHistoryError("");
     axios.get<WorkoutPage>(workoutsUrl, {
       params: { includePlan: 1 }, headers: authHeaders(), timeout: 15000, signal: request.signal,
@@ -114,21 +123,28 @@ export default function WorkoutTracker({ measurements, onMeasurementsChange }: {
     }).finally(() => {
       if (!request.signal.aborted) setLoading(false);
     });
-    return () => request.abort();
+    return () => {
+      request.abort();
+      olderRequest.current?.abort();
+      olderRequest.current = null;
+    };
   }, [attempt]);
 
   useEffect(() => {
     if (draftKey) draftHeading.current?.focus();
   }, [draftKey]);
 
-  async function loadOlder() {
-    if (!nextBefore || loadingOlder) return;
+  const loadOlder = useCallback(async () => {
+    if (!nextBefore || olderRequest.current) return;
+    const request = new AbortController();
+    olderRequest.current = request;
     setLoadingOlder(true);
     setHistoryError("");
     try {
       const { data } = await axios.get<WorkoutPage>(workoutsUrl, {
-        headers: authHeaders(), timeout: 15000, params: { before: nextBefore, includePlan: 1 },
+        headers: authHeaders(), timeout: 15000, params: { before: nextBefore, includePlan: 1 }, signal: request.signal,
       });
+      if (request.signal.aborted) return;
       setWorkouts((current) => {
         const loaded = new Set(current.map(({ _id }) => _id));
         return [...current, ...data.workouts.filter(({ _id }) => !loaded.has(_id))]
@@ -136,11 +152,24 @@ export default function WorkoutTracker({ measurements, onMeasurementsChange }: {
       });
       setNextBefore(data.nextBefore);
     } catch (error) {
-      setHistoryError(message(error, "Could not load older workouts."));
+      if (!request.signal.aborted) setHistoryError(message(error, "Could not load older workouts."));
     } finally {
-      setLoadingOlder(false);
+      if (olderRequest.current === request) {
+        olderRequest.current = null;
+        setLoadingOlder(false);
+      }
     }
-  }
+  }, [nextBefore]);
+
+  const onHistoryChange = useCallback((source: "server" | "device") => {
+    if (source === "device") setDeviceRecords(readDeviceWorkoutRecords(accountId));
+    else setAttempt((value) => value + 1);
+  }, [accountId]);
+  const history: WorkoutHistory = {
+    workouts, oldestPageDate: nextBefore?.slice(0, 10) ?? null, pending: loading || loadingOlder, error: historyError,
+    loadOlder,
+    retry: () => setAttempt((value) => value + 1),
+  };
 
   function startWorkout(workout?: Workout, repeat = false) {
     setDraft(createDraft(workout, repeat));
@@ -228,7 +257,9 @@ export default function WorkoutTracker({ measurements, onMeasurementsChange }: {
               </Button>
             ))}
           </div>
-          {view === "plan" && <WeeklyWorkoutPlan initialDate={planDate} measurements={measurements} onMeasurementsChange={onMeasurementsChange} />}
+          {view === "plan" && <WeeklyWorkoutPlan initialDate={planDate} measurements={measurements} history={history}
+            onHistoryChange={onHistoryChange} onMeasurementsChange={onMeasurementsChange} />}
+          {view === "progress" && <WorkoutMuscleCoverage history={history} />}
           {status && view === "log" && <p role="status" className="text-sm font-medium text-tracker-deep">{status}</p>}
           {view === "log" && draft && (
             <form onSubmit={saveWorkout} className="rounded-lg border bg-white dark:border-slate-700 dark:bg-slate-900">

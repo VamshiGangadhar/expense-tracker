@@ -78,7 +78,7 @@ export default function WorkoutProgress({ workouts, measurements, onEditMeasurem
   if (!options.size) return (
     <>
       <MeasurementProgress workouts={workouts} measurements={measurements} onEdit={onEditMeasurements} />
-      <WorkoutPersonalRecords />
+      <WorkoutPersonalRecords workouts={workouts} />
       <p className="text-sm text-gray-600 dark:text-slate-400">Log a workout to see progress by exercise.</p>
     </>
   );
@@ -102,7 +102,7 @@ export default function WorkoutProgress({ workouts, measurements, onEditMeasurem
   return (
     <>
       <MeasurementProgress workouts={workouts} measurements={measurements} onEdit={onEditMeasurements} />
-      <WorkoutPersonalRecords />
+      <WorkoutPersonalRecords workouts={workouts} />
       <section aria-labelledby="exercise-progress" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 id="exercise-progress" className="text-xl font-semibold text-gray-900 dark:text-slate-100">Exercise history</h2>

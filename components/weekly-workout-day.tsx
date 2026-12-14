@@ -1,55 +1,129 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import WorkoutNumberEdit from "./workout-number-edit";
+import { WorkoutElapsed, WorkoutRest } from "./workout-timers";
 import { cn } from "@/lib/utils";
 import { formatWorkoutDate } from "@/lib/workouts";
 import { getWorkoutMuscleFocus } from "@/lib/workout-muscle-focus";
 import { useWeeklyWorkoutDay } from "@/lib/use-weekly-workout-day";
+import { formatPreviousPerformance, plannedExerciseKey, previousPerformances, type WorkoutHistory } from "@/lib/workout-insights";
 import {
-  countChecked, emptyDay, setTarget, type PlanDay,
-  type PlannedSession, type PlannedSet, type WeeklyPlan, type WorkoutSlot,
+  checkedExtraSets, deviceWorkoutRecord, elapsedWorkoutMs, exerciseDetails, formatWorkoutTimer, readWorkoutDetails,
+  setIntervals, workoutDeviceKey, type WorkoutDeviceDetails,
+} from "@/lib/workout-device-details";
+import {
+  countChecked, emptyDay, setTarget, workoutDraftKey, type DayProgress, type PlanDay, type PlannedSession, type PlannedSet, type WeeklyPlan,
 } from "@/lib/weekly-workouts";
 
 const inputTheme = "dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
-export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, profileWeight, onSaved }: {
+export default function WeeklyWorkoutDay({
+  accountId, plan, day, date, session, profileWeight, history, onHistoryChange, onSaved, onDeviceFinish,
+}: {
   accountId: string;
   plan: WeeklyPlan;
   day: PlanDay;
   date: string;
   session?: PlannedSession;
   profileWeight?: number | null;
+  history: WorkoutHistory;
+  onHistoryChange: (source: "server" | "device") => void;
   onSaved: (session: PlannedSession) => void;
+  onDeviceFinish: () => void;
 }) {
+  const lastSavedCompleted = useRef(session?.completed === true);
+  const saveSession = useCallback((saved: PlannedSession) => {
+    onSaved(saved);
+    if (saved.completed || lastSavedCompleted.current) onHistoryChange("server");
+    lastSavedCompleted.current = saved.completed;
+  }, [onHistoryChange, onSaved]);
   const { progress, update, dirty, status, conflict, resolveConflict, retry } = useWeeklyWorkoutDay(
-    `weekly-workout:${accountId}:${plan.id}:${date}`, date, day, session, onSaved,
+    workoutDraftKey(accountId, plan.id, date), date, day, session, saveSession,
   );
+  const deviceKey = workoutDeviceKey(accountId, plan.id, date);
+  const [details, setDetails] = useState(() => readWorkoutDetails(deviceKey));
+  const [deviceError, setDeviceError] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const preview = previewId ? plan.catalog[previewId] : null;
   const muscleFocus = previewId && preview ? getWorkoutMuscleFocus(previewId, preview.muscle) : [];
   const dialog = useRef<HTMLDialogElement>(null);
-  const checked = countChecked(progress.slots);
-  const planned = day.slots.reduce((total, slot) => total + slot.sets, 0);
+  const checked = countChecked(progress.slots) + checkedExtraSets(details, progress);
+  const planned = progress.slots.reduce((total, slot, index) =>
+    total + slot.sets.length + exerciseDetails(details, index, slot.exercise).extraSets.length, 0);
+  const finished = progress.completed || details.finishedOnDevice;
+  const { workouts, oldestPageDate, pending: historyPending, error: historyError, loadOlder, retry: retryHistory } = history;
+  const previous = useMemo(() => previousPerformances(workouts, date), [date, workouts]);
+  const needsEarlier = oldestPageDate !== null && progress.slots.some((slot, index) => {
+    const key = plannedExerciseKey(plan.catalog[slot.exercise].name, day.slots[index].unit);
+    const last = previous.get(key);
+    return !last || last.date <= oldestPageDate;
+  });
+
+  useEffect(() => {
+    if (needsEarlier && !historyPending && !historyError) loadOlder();
+  }, [historyError, historyPending, loadOlder, needsEarlier]);
 
   useEffect(() => {
     if (preview && dialog.current && !dialog.current.open) dialog.current.showModal();
   }, [preview]);
 
-  function updateSlot(index: number, slot: WorkoutSlot) {
-    const slots = progress.slots.map((current, slotIndex) => slotIndex === index ? slot : current);
-    update({ ...progress, slots, completed: progress.completed && countChecked(slots) > 0 });
+  function saveDetails(next: WorkoutDeviceDetails) {
+    setDetails(next);
+    try {
+      localStorage.setItem(deviceKey, JSON.stringify(next));
+      setDeviceError(false);
+      if (next.finishedOnDevice !== details.finishedOnDevice) onDeviceFinish();
+      if (next.record !== details.record) onHistoryChange("device");
+    } catch {
+      setDeviceError(true);
+    }
+  }
+
+  function updateDay(nextProgress: DayProgress, nextDetails = details, finish = finished) {
+    const baseChecked = countChecked(nextProgress.slots);
+    const extrasChecked = checkedExtraSets(nextDetails, nextProgress);
+    const complete = finish && baseChecked + extrasChecked > 0;
+    const remoteComplete = complete && baseChecked > 0;
+    if (nextProgress !== progress || remoteComplete !== progress.completed) {
+      update({ ...nextProgress, completed: remoteComplete });
+    }
+    const finishedOnDevice = complete && !remoteComplete;
+    if (nextDetails !== details || (complete && details.record) || finishedOnDevice !== details.finishedOnDevice) {
+      const record = complete && (nextDetails.elapsedMs > 0 || extrasChecked > 0)
+        ? deviceWorkoutRecord(deviceKey, date, plan, day, nextProgress, nextDetails) : null;
+      saveDetails({ ...nextDetails, finishedOnDevice, record });
+    }
+  }
+
+  function updateSets(slotIndex: number, sets: PlannedSet[], entry: ReturnType<typeof exerciseDetails>,
+    rest: WorkoutDeviceDetails["rest"] = details.rest) {
+    const slot = progress.slots[slotIndex];
+    const baseSets = sets.slice(0, slot.sets.length);
+    const baseChanged = baseSets.some((set, index) => set !== slot.sets[index]);
+    const nextProgress = baseChanged
+      ? { ...progress, slots: progress.slots.map((current, index) => index === slotIndex ? { ...slot, sets: baseSets } : current) }
+      : progress;
+    updateDay(nextProgress, {
+      ...details, rest, slots: { ...details.slots, [slotIndex]: { ...entry, extraSets: sets.slice(slot.sets.length) } },
+    });
   }
 
   function substitute(slotIndex: number, exercise: string) {
     const previous = progress.slots[slotIndex];
     const target = day.slots[slotIndex];
-    if (previous.sets.some((set) => set.checked || set.weightKg != null || set.count !== target.min) &&
+    const entry = exerciseDetails(details, slotIndex, previous.exercise);
+    if ((entry.extraSets.length || previous.sets.some((set) => set.checked || set.weightKg != null || set.count !== target.min)) &&
         !window.confirm("Replace this exercise and reset its set entries?")) return;
-    updateSlot(slotIndex, { ...emptyDay(day).slots[slotIndex], exercise });
+    const slots = progress.slots.map((slot, index) => index === slotIndex ? { ...emptyDay(day).slots[slotIndex], exercise } : slot);
+    const deviceSlots = { ...details.slots };
+    delete deviceSlots[slotIndex];
+    updateDay({ ...progress, slots }, {
+      ...details, slots: deviceSlots, rest: details.rest?.slotIndex === slotIndex ? null : details.rest,
+    });
   }
 
   return (
@@ -65,16 +139,27 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
         </div>
       </header>
 
+      {historyError && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-sm text-gray-600 dark:text-slate-300">Could not load earlier workout results.</p>
+          <Button type="button" variant="outline" onClick={retryHistory}>Retry</Button>
+        </div>
+      )}
+
+      <WorkoutElapsed startedAt={details.startedAt} elapsedMs={details.elapsedMs} finished={finished}
+        onStart={() => saveDetails({ ...details, startedAt: Date.now() })}
+        onPause={() => saveDetails({ ...details, startedAt: null, elapsedMs: elapsedWorkoutMs(details, Date.now()) })} />
+
       <div className="flex flex-wrap gap-2">
         <WorkoutNumberEdit title="Weigh-in" label="Body weight (kg)" unit="kg" min={10} max={600} step={0.1}
           value={progress.bodyWeightKg} suggestion={profileWeight}
           onSave={(bodyWeightKg) => {
-            if (bodyWeightKg !== progress.bodyWeightKg) update({ ...progress, bodyWeightKg });
+            if (bodyWeightKg !== progress.bodyWeightKg) updateDay({ ...progress, bodyWeightKg });
           }} />
         <WorkoutNumberEdit title="Cardio" label="Optional cardio (min)" unit="min" min={0.01} max={1440} step={0.01}
           value={progress.cardioMinutes ?? null}
           onSave={(cardioMinutes) => {
-            if (cardioMinutes !== (progress.cardioMinutes ?? null)) update({ ...progress, cardioMinutes });
+            if (cardioMinutes !== (progress.cardioMinutes ?? null)) updateDay({ ...progress, cardioMinutes });
           }} />
       </div>
 
@@ -82,14 +167,38 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
         {day.slots.map((target, slotIndex) => {
           const slot = progress.slots[slotIndex];
           const exercise = plan.catalog[slot.exercise];
-          const completed = slot.sets.every(({ checked: done }) => done);
+          const last = previous.get(plannedExerciseKey(exercise.name, target.unit));
+          const entry = exerciseDetails(details, slotIndex, slot.exercise);
+          const sets = [...slot.sets, ...entry.extraSets];
+          const intervals = setIntervals(sets, entry.setTimes);
+          const completed = sets.every(({ checked: done }) => done);
           const choices = [target.exercise, ...plan.catalog[target.exercise].alternatives];
           const unit = target.unit === "seconds" ? "Seconds" : target.unit === "minutes" ? "Minutes" : "Reps";
           const weight = target.unit === "reps";
-          const available = slot.sets.every(({ count }) => count != null && count > 0);
+          const available = sets.every(({ count }) => count != null && count > 0);
+          const restHere = details.rest?.slotIndex === slotIndex ? details.rest : null;
 
           function changeSet(index: number, set: PlannedSet) {
-            updateSlot(slotIndex, { ...slot, sets: slot.sets.map((row, position) => position === index ? set : row) });
+            const nextSets = sets.map((row, position) => position === index ? set : row);
+            if (sets[index].checked === set.checked) {
+              updateSets(slotIndex, nextSets, entry);
+              return;
+            }
+            const setTimes = { ...entry.setTimes };
+            let rest = details.rest;
+            if (set.checked) {
+              const time = Date.now();
+              setTimes[index] = time;
+              const moreSets = nextSets.some(({ checked }) => !checked) || progress.slots.some((other, otherIndex) =>
+                otherIndex !== slotIndex && [...other.sets, ...exerciseDetails(details, otherIndex, other.exercise).extraSets]
+                  .some(({ checked }) => !checked));
+              rest = target.rest > 0 && !finished && moreSets
+                ? { slotIndex, setIndex: index, endsAt: time + target.rest * 1000 } : null;
+            } else {
+              delete setTimes[index];
+              if (restHere?.setIndex === index) rest = null;
+            }
+            updateSets(slotIndex, nextSets, { ...entry, setTimes }, rest);
           }
 
           return (
@@ -109,6 +218,13 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
                       · {target.rest ? `${target.rest}s rest` : "Rest as needed"}
                     </span>
                   </p>
+                  {last && (oldestPageDate === null || last.date > oldestPageDate) && (
+                    <p className="mt-1 text-xs text-gray-600 dark:text-slate-300">
+                      Last time <strong className="font-semibold tabular-nums text-gray-900 dark:text-slate-100">
+                        {formatPreviousPerformance(last, target.unit)}
+                      </strong> · <time dateTime={last.date}>{formatWorkoutDate(last.date)}</time>
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -134,16 +250,16 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
                   "grid gap-2 px-1 text-xs font-medium text-gray-600 dark:text-slate-400",
                   weight ? "grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[3rem_minmax(0,1fr)]"
                 )}>
-                  <span>{target.unit === "minutes" ? "Done" : "Set"}</span><span>{unit}</span>{weight && <span>Load (kg)</span>}
+                  <span>{target.unit === "minutes" && sets.length === 1 ? "Done" : "Set"}</span><span>{unit}</span>{weight && <span>Load (kg)</span>}
                 </div>
-                {slot.sets.map((set, setIndex) => (
+                {sets.map((set, setIndex) => (
                   <div key={setIndex} className={cn(
                     "grid items-center gap-2 rounded-lg px-1 py-0.5",
                     weight ? "grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[3rem_minmax(0,1fr)]",
                     set.checked && "bg-tracker-mist dark:bg-sky-950"
                   )}>
                     <label className="flex min-h-11 cursor-pointer items-center gap-1 text-xs">
-                      {target.unit !== "minutes" && <span aria-hidden="true" className="w-3 text-center">{setIndex + 1}</span>}
+                      {(target.unit !== "minutes" || sets.length > 1) && <span aria-hidden="true" className="w-3 text-center">{setIndex + 1}</span>}
                       <input type="checkbox" className="size-5 accent-tracker-deep dark:accent-sky-400" checked={set.checked}
                         disabled={set.count == null || set.count <= 0}
                         aria-label={`Complete ${exercise.name} set ${setIndex + 1}`}
@@ -171,18 +287,49 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
                           }
                         }} />
                     )}
+                    {intervals[setIndex] !== undefined && (
+                      <p className="col-span-full pl-1 text-xs text-gray-600 dark:text-slate-300">
+                        Since previous set · {formatWorkoutTimer(intervals[setIndex])}
+                      </p>
+                    )}
                   </div>
                 ))}
-                {slot.sets.length > 1 && (
-                  <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 px-1 text-xs text-gray-700 dark:text-slate-300">
-                    <input type="checkbox" className="size-4 accent-tracker-deep dark:accent-sky-400"
-                      checked={completed} disabled={!available && !completed}
-                      onChange={(event) => {
-                        const done = event.currentTarget.checked;
-                        updateSlot(slotIndex, { ...slot, sets: slot.sets.map((set) => ({ ...set, checked: done })) });
-                      }} />
-                    All {exercise.name} sets done
-                  </label>
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <Button type="button" variant="ghost" className="min-h-11 gap-1 px-1.5 text-tracker-deep dark:text-sky-200"
+                    aria-label={`Add set for ${exercise.name}`} disabled={sets.length >= 30} onClick={() => {
+                      const previous = sets.at(-1);
+                      updateSets(slotIndex, [...sets, { count: previous?.count ?? target.min,
+                        weightKg: previous?.weightKg ?? null, checked: false }], entry);
+                    }}>
+                    <Plus aria-hidden="true" /> Add set
+                  </Button>
+                  {entry.extraSets.length > 0 && (
+                    <Button type="button" variant="ghost" className="min-h-11 px-1.5 text-xs text-gray-600 dark:text-slate-300"
+                      aria-label={`Remove last extra set for ${exercise.name}`} onClick={() => {
+                        const index = sets.length - 1;
+                        const setTimes = { ...entry.setTimes };
+                        delete setTimes[index];
+                        updateSets(slotIndex, sets.slice(0, -1), { ...entry, setTimes },
+                          restHere && (restHere.setIndex === index || sets.slice(0, -1).every(({ checked }) => checked)) ? null : details.rest);
+                      }}>
+                      Remove extra set
+                    </Button>
+                  )}
+                  {sets.length > 1 && (
+                    <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 px-1 text-xs text-gray-700 dark:text-slate-300">
+                      <input type="checkbox" className="size-4 accent-tracker-deep dark:accent-sky-400"
+                        checked={completed} disabled={!available && !completed}
+                        onChange={(event) => {
+                          const done = event.currentTarget.checked;
+                          updateSets(slotIndex, sets.map((set) => set.checked === done ? set : { ...set, checked: done }),
+                            { ...entry, setTimes: {} }, done || restHere ? null : details.rest);
+                        }} />
+                      All {exercise.name} sets done
+                    </label>
+                  )}
+                </div>
+                {restHere && sets[restHere.setIndex]?.checked && checked < planned && !finished && (
+                  <WorkoutRest endsAt={restHere.endsAt} onDismiss={() => saveDetails({ ...details, rest: null })} />
                 )}
               </div>
             </article>
@@ -193,19 +340,25 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
       <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 sm:sticky sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] sm:z-10">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-xs text-gray-600 dark:text-slate-300">
-            {status === "syncing" ? "Saving…" : status === "saved" && !dirty ? "Progress saved" : dirty ? "Changes pending" : session ? "Progress saved" : "Check off sets to begin"}
+            {status === "syncing" ? "Saving…" : dirty ? "Changes pending" : details.finishedOnDevice
+              ? "Workout saved on this device" : session ? "Progress saved" : checked ? "Sets saved on this device" : "Check off sets to begin"}
           </p>
           <Button type="button" disabled={!checked || conflict !== undefined}
-            variant={progress.completed ? "outline" : "default"}
-            className={cn(!progress.completed && "bg-tracker-deep text-white hover:bg-tracker-deep/90", progress.completed && "dark:border-slate-700 dark:bg-slate-950")}
-            onClick={() => update({ ...progress, completed: !progress.completed })}>
-            {progress.completed ? <><Check aria-hidden="true" /> Reopen workout</> : "Finish workout"}
+            variant={finished ? "outline" : "default"}
+            className={cn(!finished && "bg-tracker-deep text-white hover:bg-tracker-deep/90", finished && "dark:border-slate-700 dark:bg-slate-950")}
+            onClick={() => updateDay(progress, {
+              ...details, startedAt: null, elapsedMs: elapsedWorkoutMs(details, Date.now()), rest: null,
+            }, !finished)}>
+            {finished ? <><Check aria-hidden="true" /> Reopen workout</> : "Finish workout"}
           </Button>
         </div>
         {conflict !== undefined ? (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <p role="alert" className="basis-full text-sm text-red-700 dark:text-red-300">A newer copy was saved. Choose which version to keep.</p>
-            <Button type="button" variant="outline" onClick={() => resolveConflict(false)}>Use saved copy</Button>
+            <Button type="button" variant="outline" onClick={() => {
+              saveDetails({ ...details, record: null, finishedOnDevice: false, rest: null });
+              resolveConflict(false);
+            }}>Use saved copy</Button>
             <Button type="button" variant="outline" onClick={() => resolveConflict(true)}>Keep my edits</Button>
           </div>
         ) : status === "error" && (
@@ -214,6 +367,7 @@ export default function WeeklyWorkoutDay({ accountId, plan, day, date, session, 
             <Button type="button" variant="outline" onClick={retry}>Retry</Button>
           </div>
         )}
+        {deviceError && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">Could not save extra sets or timing on this device.</p>}
       </div>
 
       {preview && (

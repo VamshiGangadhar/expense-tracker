@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import API_CONFIG from "@/lib/api-config";
-import { emptyDay, sessionProgress, type DayProgress, type PlanDay, type PlannedSession } from "./weekly-workouts";
+import { emptyDay, readWorkoutDraft, sessionProgress, type DayProgress, type PlanDay, type PlannedSession,
+  type WorkoutDayDraft } from "./weekly-workouts";
 
-type Pending = { revision: number; progress: DayProgress };
-type State = Pending & { dirty: boolean; conflict?: PlannedSession | null };
+type State = WorkoutDayDraft & { dirty: boolean; conflict?: PlannedSession | null };
 
 function sameProgress(left: DayProgress, right: DayProgress) {
   return JSON.stringify(sessionProgress(left)) === JSON.stringify(sessionProgress(right));
@@ -15,15 +15,9 @@ function sameProgress(left: DayProgress, right: DayProgress) {
 function restore(key: string, session: PlannedSession | undefined, day: PlanDay): State {
   const revision = session?.revision ?? 0;
   const progress = session ? sessionProgress(session) : emptyDay(day);
-  try {
-    const value = sessionStorage.getItem(key);
-    const pending: Pending | null = value ? JSON.parse(value) : null;
-    if (pending && Number.isInteger(pending.revision) && Array.isArray(pending.progress?.slots) &&
-        pending.progress.slots.length === day.slots.length && !sameProgress(pending.progress, progress)) {
-      return { ...pending, dirty: true, conflict: pending.revision === revision ? undefined : session ?? null };
-    }
-  } catch {
-    // A previous draft is optional.
+  const pending = readWorkoutDraft(key, day);
+  if (pending && !sameProgress(pending.progress, progress)) {
+    return { ...pending, dirty: true, conflict: pending.revision === revision ? undefined : session ?? null };
   }
   return { revision, progress, dirty: false };
 }
