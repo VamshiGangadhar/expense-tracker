@@ -7,7 +7,7 @@ The shared web and mobile source was checked on 2026-12-14. The latest signed AP
 | Pixel 7 | My Tracker **v0.1.11** installed as an update. Android package `com.vamshigangadhar.expensetracker`, version code **12**. Verified with the package manager after installation. Temporary USB debugging was turned off and the Mac's ADB service was stopped. |
 | Signed APK | `android/app/build/outputs/apk/muscle-progress/My Tracker.apk` is **v0.1.15**, version code **16**. Its signing certificate matches v0.1.14. The filename and Android display name are **My Tracker**. The v0.1.14 APK is in `android/app/build/outputs/apk/water-tracker/`. |
 | Hosted backend | GitHub `main` at `37c22bf`. The production health endpoint returned HTTP 200 on 2026-12-14. Vercel reported a successful deployment on 2026-12-06. |
-| Hosted website | GitHub `main` at `27f9379` was deployed by Vercel on 2026-12-06. `/workouts`, `/settings`, `/diet`, and a muscle focus image returned 200. The production website was checked in a browser with isolated test data for workout enablement, Health navigation, weekly plans, previews, and exercise substitutions. |
+| Hosted website | Vercel successfully deployed `6d294ee` on 2026-12-14. Production `/todo`, `/workouts`, and `/settings` returned HTTP 200. The release includes To-do, Trip, expense loading states, workout timers and extra sets, muscle group progress, and previous workout results. |
 | Local servers | The user asked to stop both. Next.js and Express were stopped, and ports **3000** and **3004** had no listeners afterward. |
 | iOS | The shared frontend has an iOS Xcode wrapper. The last inspected project marketing version was **0.1.2**. Physical-device signing and an installation were outside the later Android releases. |
 
@@ -45,11 +45,12 @@ The shared web and mobile source was checked on 2026-12-14. The latest signed AP
 - The APK contains the frontend from the local working tree based on `ae5bae7`. The build adds the Trip expense category, loading skeletons on Expenses and Monthly Sheet, and daily Android reminders for water and walking.
 - Lint, TypeScript, the Android build, and signing verification passed. A phone-width browser test used the expense controllers with isolated in-memory data to verify Trip creation, editing, filtering and totals, and the skeleton, failure, and retry states. The scheduling check covered same-day and next-day timing, duplicate prevention, and daylight saving time.
 - An isolated Android 16 emulator verified persistence after reload, background delivery of both notifications, scheduling for the next day, and independent cancellation. The delivery test granted Android permissions through ADB after the emulator's System UI stalled during the permission test. The emulator and its dedicated ADB service were stopped afterward.
-- The Pixel 7 package manager verified v0.1.10 after installation. Reminder delivery was verified on the emulator. Web deployment is pending.
+- The Pixel 7 package manager verified v0.1.10 after installation. Reminder delivery was verified on the emulator.
 
 ## 2026-12-14 source sync
 
-- The frontend includes the website workout release `27f9379` and the pending Android work. Both the Next.js production build and the mobile static export passed lint and TypeScript checks. The APK metadata confirmed v0.1.15. A new APK, an iOS build, and an updated phone installation were outside this Git release.
+- Commit `6d294ee` includes the website workout release `27f9379` and the newer Android work. The Next.js production build and mobile static export passed lint and TypeScript checks. A phone-width browser test with mocked accounts passed password sign-in, invalid-password feedback, signup, To-do persistence and account isolation, and browser Settings visibility.
+- The v0.1.15 APK contains the To-do, Workouts, Water, and Settings pages. It was built before `6d294ee`. Packaging this source for Android or iOS and installing it on a phone are pending.
 - The backend matched GitHub `main` at `37c22bf`. The only untracked path was local Finder metadata.
 - GitHub CLI was switched to `VamshiGangadhar` and the account was verified. Both repositories already use that name for commit authorship.
 
