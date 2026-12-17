@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import WorkoutPersonalRecords from "./workout-personal-records";
+import type { WorkoutRecords } from "@/lib/workout-records";
 import {
   bestSet, describeResult, exerciseKey, formatWorkoutDate, formatWorkoutNumber,
   type BodyMeasurements, type Workout, type WorkoutExercise,
@@ -23,46 +24,47 @@ function MeasurementProgress({ workouts, measurements, onEdit }: {
   return (
     <section aria-labelledby="measurements-progress" className="space-y-3 border-b pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="measurements-progress" className="text-xl font-semibold text-gray-900 dark:text-slate-100">Body measurements</h2>
-        <button type="button" onClick={onEdit} className="min-h-11 rounded px-1 text-sm font-medium text-tracker-deep underline-offset-4 hover:underline dark:text-sky-200">
+        <h2 id="measurements-progress" className="text-xl font-semibold text-gray-900">Body measurements</h2>
+        <button type="button" onClick={onEdit} className="min-h-11 rounded px-1 text-sm font-medium text-tracker-deep underline-offset-4 hover:underline">
           Edit measurements
         </button>
       </div>
       {(height != null || profileWeight != null) && (
         <dl className="flex flex-wrap gap-x-7 gap-y-2 text-sm">
-          {height != null && <div><dt className="text-gray-600 dark:text-slate-400">Height</dt><dd className="font-semibold">{formatWorkoutNumber(height)} cm</dd></div>}
+          {height != null && <div><dt className="text-gray-600">Height</dt><dd className="font-semibold">{formatWorkoutNumber(height)} cm</dd></div>}
           {profileWeight != null && (
-            <div><dt className="text-gray-600 dark:text-slate-400">Profile weight</dt><dd className="font-semibold">{formatWorkoutNumber(profileWeight)} kg</dd></div>
+            <div><dt className="text-gray-600">Profile weight</dt><dd className="font-semibold">{formatWorkoutNumber(profileWeight)} kg</dd></div>
           )}
-          {bmi !== null && <div><dt className="text-gray-600 dark:text-slate-400">BMI</dt><dd className="font-semibold">{bmi}</dd></div>}
+          {bmi !== null && <div><dt className="text-gray-600">BMI</dt><dd className="font-semibold">{bmi}</dd></div>}
         </dl>
       )}
       {latest ? (
         <div className="space-y-1.5">
-          <h3 className="text-sm font-medium text-gray-900 dark:text-slate-100">Recent weigh-ins</h3>
+          <h3 className="text-sm font-medium text-gray-900">Recent weigh-ins</h3>
           {difference !== null && (
-            <p className="text-xs text-gray-600 dark:text-slate-400">
+            <p className="text-xs text-gray-600">
               {difference > 0 ? "+" : ""}{formatWorkoutNumber(difference)} kg since your previous weigh-in
             </p>
           )}
           <ul className="divide-y text-sm">
             {weighIns.slice(0, 4).map((entry) => (
               <li key={entry._id} className="flex items-center justify-between py-1.5">
-                <time dateTime={entry.date} className="text-gray-600 dark:text-slate-400">{formatWorkoutDate(entry.date)}</time>
+                <time dateTime={entry.date} className="text-gray-600">{formatWorkoutDate(entry.date)}</time>
                 <span className="font-medium tabular-nums">{formatWorkoutNumber(entry.weightKg)} kg</span>
               </li>
             ))}
           </ul>
         </div>
       ) : (
-        <p className="text-sm text-gray-600 dark:text-slate-400">Record a workout weigh-in to see your weight history.</p>
+        <p className="text-sm text-gray-600">Record a workout weigh-in to see your weight history.</p>
       )}
     </section>
   );
 }
 
-export default function WorkoutProgress({ workouts, measurements, onEditMeasurements }: {
+export default function WorkoutProgress({ workouts, records, measurements, onEditMeasurements }: {
   workouts: Workout[];
+  records: WorkoutRecords;
   measurements: BodyMeasurements | null;
   onEditMeasurements: () => void;
 }) {
@@ -78,8 +80,8 @@ export default function WorkoutProgress({ workouts, measurements, onEditMeasurem
   if (!options.size) return (
     <>
       <MeasurementProgress workouts={workouts} measurements={measurements} onEdit={onEditMeasurements} />
-      <WorkoutPersonalRecords workouts={workouts} />
-      <p className="text-sm text-gray-600 dark:text-slate-400">Log a workout to see progress by exercise.</p>
+      <WorkoutPersonalRecords records={records} />
+      <p className="text-sm text-gray-600">Log a workout to see progress by exercise.</p>
     </>
   );
 
@@ -102,38 +104,38 @@ export default function WorkoutProgress({ workouts, measurements, onEditMeasurem
   return (
     <>
       <MeasurementProgress workouts={workouts} measurements={measurements} onEdit={onEditMeasurements} />
-      <WorkoutPersonalRecords workouts={workouts} />
+      <WorkoutPersonalRecords records={records} />
       <section aria-labelledby="exercise-progress" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="exercise-progress" className="text-xl font-semibold text-gray-900 dark:text-slate-100">Exercise history</h2>
-          <label className="min-w-0 max-w-full text-sm font-medium text-gray-700 dark:text-slate-300">
+          <h2 id="exercise-progress" className="text-xl font-semibold text-gray-900">Exercise history</h2>
+          <label className="min-w-0 max-w-full text-sm font-medium text-gray-700">
             Exercise
             <select value={selectedKey} onChange={(event) => setSelection(event.currentTarget.value)}
-              className="mt-1 block min-h-11 max-w-full rounded-md border bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-900">
+              className="mt-1 block min-h-11 max-w-full rounded-md border bg-white px-3 text-base">
               {Array.from(options, ([key, exercise]) => (
                 <option key={key} value={key}>{exercise.name} · {exercise.type === "strength" ? "Strength" : "Timed"}</option>
               ))}
             </select>
           </label>
         </div>
-        <div className="divide-y border-y bg-white dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900">
+        <div className="divide-y border-y bg-white">
           {chartRows.map(({ id, workout, exercise, amount }) => (
             <div key={id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-3 py-3 sm:px-4">
               <div className="min-w-0">
-                <p className="break-words font-medium text-gray-900 dark:text-slate-100">{workout.name}</p>
-                <time dateTime={workout.date} className="text-xs text-gray-600 dark:text-slate-400">{formatWorkoutDate(workout.date)}</time>
+                <p className="break-words font-medium text-gray-900">{workout.name}</p>
+                <time dateTime={workout.date} className="text-xs text-gray-600">{formatWorkoutDate(workout.date)}</time>
               </div>
               <div className="text-right">
                 <p className="text-sm font-semibold tabular-nums text-tracker-deep">{describeResult(exercise)}</p>
                 {exercise.type === "strength" && (
-                  <p className="text-xs text-gray-600 dark:text-slate-400">
+                  <p className="text-xs text-gray-600">
                     {exercise.sets.length} {exercise.sets.length === 1 ? "set" : "sets"}
                     {exercise.sets.some(({ weightKg }) => weightKg > 0) &&
                       ` · ${formatWorkoutNumber(exercise.sets.reduce((sum, set) => sum + set.reps * set.weightKg, 0))} kg volume`}
                   </p>
                 )}
                 {exercise.type === "strength" && workout.bodyWeightKg != null && bestSet(exercise.sets).weightKg > 0 && (
-                  <p className="text-xs text-gray-600 dark:text-slate-400">
+                  <p className="text-xs text-gray-600">
                     {formatWorkoutNumber(bestSet(exercise.sets).weightKg / workout.bodyWeightKg)}× body weight
                   </p>
                 )}
@@ -146,7 +148,7 @@ export default function WorkoutProgress({ workouts, measurements, onEditMeasurem
             </div>
           ))}
         </div>
-        <p className="text-xs text-gray-600 dark:text-slate-400">
+        <p className="text-xs text-gray-600">
           {selected.type === "strength"
             ? showKg ? "Bars show the heaviest load per entry." : "Bars show the most reps in one set."
             : "Bars show time. Distance appears when recorded."}

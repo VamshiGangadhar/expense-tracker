@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import ReminderSettings from "./ReminderSettings";
 import API_CONFIG from "@/lib/api-config";
 import type { BodyMeasurements } from "@/lib/workouts";
-import { useWorkoutTheme } from "@/lib/workout-theme";
 
 export type TrackerSettings = BodyMeasurements & {
   studyMode: boolean;
@@ -39,7 +38,6 @@ export default function Settings({ trackerSettings, savingSetting, settingsError
   onRetrySettings: () => void;
 }) {
   const [loading, setLoading] = useState(false);
-  const { dark, setPreference } = useWorkoutTheme();
   const handleConnectGmail = async () => {
     setLoading(true);
     try {
@@ -90,15 +88,6 @@ export default function Settings({ trackerSettings, savingSetting, settingsError
           {savingSetting === key && <p role="status" className="mt-2 text-sm text-gray-600">Saving…</p>}
         </section>
       ))}
-      <section aria-labelledby="appearance-heading" className="mb-4 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
-        <h3 id="appearance-heading" className="mb-1 text-lg font-semibold">Appearance</h3>
-        <label className="flex min-h-11 items-center gap-3 font-medium text-gray-900">
-          <input type="checkbox" checked={dark} onChange={(event) => setPreference(event.currentTarget.checked)}
-            aria-describedby="workout-dark-hint" className="size-5 shrink-0 accent-tracker-deep" />
-          Dark mode
-        </label>
-        <p id="workout-dark-hint" className="text-sm text-gray-600">Use a dark theme in Workouts.</p>
-      </section>
       <ReminderSettings />
       <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200">
         <h3 className="text-lg font-semibold mb-2">Google Integration</h3>

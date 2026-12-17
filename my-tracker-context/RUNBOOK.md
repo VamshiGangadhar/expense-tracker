@@ -20,6 +20,8 @@ npm start
 
 The Node v24 path was verified on this Mac. Use the installed Node 24 release if its patch or path changes. Node 26 previously failed while loading the backend JWT dependency chain. The backend defaults to port 3004. It reads the existing ignored `.env` through dotenv and uses the configured Mongo database. Keep the backend key and database credentials in the environment.
 
+Set `GROQ_API_KEY` in the backend `.env` for local Diet photo analysis. For a hosted release, set the same variable in the backend Vercel project before deploying. Groq's Data Controls page manages retention for photo analysis. [Groq Data Controls documentation](https://console.groq.com/docs/your-data)
+
 Open `http://127.0.0.1:3000` for local testing. A request to `http://localhost:3004/api/test` checks backend reachability. Use isolated test accounts or an isolated API store for flows that create or edit records. The local configuration can point at a shared database.
 
 Stop the specific Next.js and nodemon terminal processes with Ctrl+C when requested. Verify they released the ports:

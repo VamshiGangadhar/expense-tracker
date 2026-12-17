@@ -11,6 +11,18 @@ The shared web and mobile source was checked on 2026-12-14. The latest signed AP
 | Local servers | The user asked to stop both. Next.js and Express were stopped, and ports **3000** and **3004** had no listeners afterward. |
 | iOS | The shared frontend has an iOS Xcode wrapper. The last inspected project marketing version was **0.1.2**. Physical-device signing and an installation were outside the later Android releases. |
 
+## Exercise swaps, PRs, and set copy verified on 2026-12-17
+
+- Local, uncommitted work in both repos. Every planned exercise has a **Swap exercise** list, and most include a bodyweight option. Plan cards show the PR and flag a new one. Sets can be copied from the set above or from the last session. The catalog has 44 new exercises and 83 new RepDB images.
+- Lint, TypeScript, the web production build, and the mobile static export passed. The real backend code on a temporary MongoDB accepted all 173 swaps, rejected an invalid swap, and returned correct strength and timed records. A phone-width browser test passed for swap, PR, copy, finish, reload, timed sets, Progress, and Log.
+- Pending: commit, website and backend deployment, and a new APK. Deploy the website before the backend so the new images exist when the new swaps appear. Installed APKs show the new swaps after the backend deploys but have no pictures for them until they are updated.
+
+## Local follow-up verified on 2026-12-14
+
+- The shared frontend removes the Workout dark-mode setting and uses the light theme. The web production build, mobile static export, and phone-width browser check passed. The browser check covered a dark system preference and a previously saved workout theme.
+- The backend uses Groq for Diet analysis in the working tree. Tests with mocked provider responses covered photo estimates, nutrition labels, invalid outputs, and the daily analysis limit. The browser test verified photo review and approval with an isolated API mock.
+- Live Groq analysis is pending a nonempty backend `GROQ_API_KEY`. The code changes are local. Website deployment and new mobile packages are pending.
+
 ## v0.1.15 verification
 
 - Built and signed on 2026-12-10 from the local working tree based on `ae5bae7`. Progress shows weekly planned and logged sets by muscle group. Plan exercise cards show the best set or longest timed set from the latest completed session before the selected date.

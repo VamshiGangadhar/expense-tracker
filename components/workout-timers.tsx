@@ -34,12 +34,12 @@ export function WorkoutElapsed({ startedAt, elapsedMs, finished, onStart, onPaus
   const showTime = running || elapsedMs > 0;
   if (finished && !showTime) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gray-200 bg-white p-3">
       {showTime && (
         <div className="flex min-w-28 items-center gap-2">
-          <Timer aria-hidden="true" className="size-5 text-tracker-deep dark:text-sky-300" />
+          <Timer aria-hidden="true" className="size-5 text-tracker-deep" />
           <div>
-            <p className="text-xs font-medium text-gray-600 dark:text-slate-400">Workout time</p>
+            <p className="text-xs font-medium text-gray-600">Workout time</p>
             <p role="timer" aria-label="Workout time" className="text-lg font-semibold tabular-nums">
               {formatWorkoutTimer(Math.floor(elapsedWorkoutMs({ startedAt, elapsedMs }, now) / 1000))}
             </p>
@@ -47,7 +47,7 @@ export function WorkoutElapsed({ startedAt, elapsedMs, finished, onStart, onPaus
         </div>
       )}
       {!finished && (running ? (
-        <Button type="button" variant="outline" className="min-h-11 dark:border-slate-700 dark:bg-slate-950" onClick={onPause}>
+        <Button type="button" variant="outline" className="min-h-11" onClick={onPause}>
           <Pause aria-hidden="true" /> Pause timer
         </Button>
       ) : (
@@ -63,7 +63,7 @@ export function WorkoutRest({ endsAt, onDismiss }: { endsAt: number; onDismiss: 
   const now = useClock(true, endsAt);
   const remaining = Math.max(0, Math.ceil((endsAt - now) / 1000));
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg bg-tracker-mist px-3 py-1 text-tracker-deep dark:bg-sky-950 dark:text-sky-200">
+    <div className="flex items-center justify-between gap-2 rounded-lg bg-tracker-mist px-3 py-1 text-tracker-deep">
       <div className="flex items-center gap-2 text-sm font-semibold">
         <Timer aria-hidden="true" className="size-4" />
         {remaining ? (

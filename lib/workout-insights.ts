@@ -1,6 +1,7 @@
 import { exerciseDetails, readWorkoutDetails, workoutDeviceKey } from "./workout-device-details";
 import { workoutMuscles } from "./workout-muscle-focus";
-import { planDateOffset, readWorkoutDraft, workoutDraftKey, type PlanSlot, type WorkoutWeek } from "./weekly-workouts";
+import { planDateOffset, readWorkoutDraft, workoutDraftKey, type PlannedSet, type PlanSlot, type WorkoutWeek } from "./weekly-workouts";
+import type { WorkoutRecords } from "./workout-records";
 import { bestSet, exerciseKey, formatWorkoutNumber, formatWorkoutSet, type Workout, type WorkoutSet } from "./workouts";
 
 type Muscle = ReturnType<typeof workoutMuscles>[number];
@@ -23,6 +24,7 @@ const muscleGroups = [
 
 export type WorkoutHistory = {
   workouts: Workout[];
+  records: WorkoutRecords;
   oldestPageDate: string | null;
   pending: boolean;
   error: string;
@@ -86,7 +88,7 @@ export function weeklyMuscleSets(week: WorkoutWeek, start: string, workouts: Wor
   return { rows, unassigned };
 }
 
-type PreviousPerformance = { date: string; set: WorkoutSet } | { date: string; seconds: number };
+type PreviousPerformance = { date: string; set: WorkoutSet; sets: WorkoutSet[] } | { date: string; seconds: number; setSeconds: number[] };
 
 export function previousPerformances(workouts: Workout[], date: string) {
   const results = new Map<string, PreviousPerformance>();
@@ -99,16 +101,26 @@ export function previousPerformances(workouts: Workout[], date: string) {
       const prior = session.get(key);
       if (exercise.type === "strength" && exercise.sets.length > 0) {
         const set = bestSet(exercise.sets);
-        session.set(key, { date: workout.date, set: prior && "set" in prior ? bestSet([prior.set, set]) : set });
+        session.set(key, prior && "set" in prior
+          ? { date: workout.date, set: bestSet([prior.set, set]), sets: [...prior.sets, ...exercise.sets] }
+          : { date: workout.date, set, sets: exercise.sets });
       } else if (exercise.type === "timed") {
-        const seconds = exercise.timedSetsSeconds?.length ? Math.max(...exercise.timedSetsSeconds) : exercise.minutes * 60;
-        if (seconds > 0) session.set(key, { date: workout.date,
-          seconds: prior && "seconds" in prior ? Math.max(prior.seconds, seconds) : seconds });
+        const setSeconds = [...(prior && "seconds" in prior ? prior.setSeconds : []),
+          ...(exercise.timedSetsSeconds?.length ? exercise.timedSetsSeconds : [exercise.minutes * 60])];
+        const seconds = Math.max(...setSeconds);
+        if (seconds > 0) session.set(key, { date: workout.date, seconds, setSeconds });
       }
     }
     session.forEach((performance, key) => results.set(key, performance));
   }
   return results;
+}
+
+export function copyPreviousSets(sets: PlannedSet[], previous: PreviousPerformance, unit: PlanSlot["unit"]) {
+  const source = "set" in previous
+    ? previous.sets.map(({ reps, weightKg }) => ({ count: reps, weightKg: weightKg || null }))
+    : previous.setSeconds.map((seconds) => ({ count: unit === "minutes" ? Number((seconds / 60).toFixed(2)) : seconds, weightKg: null }));
+  return sets.map((set, index) => set.checked ? set : { ...set, ...(source[index] ?? source.at(-1)) });
 }
 
 export function plannedExerciseKey(name: string, unit: PlanSlot["unit"]) {

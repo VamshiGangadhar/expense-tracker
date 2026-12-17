@@ -29,7 +29,7 @@ export default function WorkoutNumberEdit({ title, label, unit, value, min, max,
 
   return (
     <>
-      <Button type="button" variant="outline" className="min-h-10 px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+      <Button type="button" variant="outline" className="min-h-10 px-2.5 text-xs"
         aria-label={value === null ? `Add ${title.toLowerCase()}` : `Edit ${title.toLowerCase()}`}
         onClick={() => { setAmount(value === null ? "" : String(value)); setEditing(true); }}>
         {value === null ? `Add ${title.toLowerCase()}` : `${title} · ${formatWorkoutNumber(value)} ${unit}`}
@@ -40,14 +40,14 @@ export default function WorkoutNumberEdit({ title, label, unit, value, min, max,
             <label className="block text-sm font-medium">
               {label}
               <Input ref={input} type="number" inputMode="decimal" min={min} max={max} step={step} value={amount}
-                className="mt-1 dark:border-slate-700 dark:bg-slate-950"
+                className="mt-1"
                 onChange={(event) => setAmount(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") { event.preventDefault(); save(close); }
                 }} />
             </label>
             {suggestion != null && (
-              <Button type="button" variant="ghost" className="px-2 text-tracker-deep dark:text-sky-300" onClick={() => setAmount(String(suggestion))}>
+              <Button type="button" variant="ghost" className="px-2 text-tracker-deep" onClick={() => setAmount(String(suggestion))}>
                 Use profile weight ({formatWorkoutNumber(suggestion)} {unit})
               </Button>
             )}

@@ -238,7 +238,7 @@ export default function DietTracker() {
                 </Button>
                 <Button variant="ghost" disabled={working !== null} onClick={() => setPhoto(null)}>Remove photo</Button>
               </div>
-              <p className="text-sm text-gray-600">Analysis sends this photo to OpenRouter.</p>
+              <p className="text-sm text-gray-600">Analysis sends this photo to Groq.</p>
             </div>
           </div>
         )}

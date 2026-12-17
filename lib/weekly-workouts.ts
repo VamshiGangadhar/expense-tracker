@@ -31,7 +31,6 @@ export type DayProgress = {
 export type PlannedSession = DayProgress & { date: string; id: string; revision: number };
 export type WorkoutWeek = { plan: WeeklyPlan; sessions: PlannedSession[]; accountId: string };
 export type WorkoutDayDraft = { revision: number; progress: DayProgress };
-export type PersonalRecord = { name: string; date: string; set: { weightKg: number; reps: number } };
 
 export function workoutDraftKey(accountId: string, planId: string, date: string) {
   return `weekly-workout:${accountId}:${planId}:${date}`;

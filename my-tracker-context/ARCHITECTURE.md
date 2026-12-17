@@ -13,10 +13,10 @@
 - **Money** contains Expenses, EMI, Savings, Lending, and Monthly Sheet.
 - **Health** contains Habits, Diet, and Workouts. The Android app also shows Water.
 - **To-do** contains an add, edit, check-off, and delete list. The app stores this list by account ID in the current browser or mobile WebView. Separate browsers and devices have separate lists.
-- **Settings** contains the Study mode checkbox, Workout tracker toggle, Appearance, and integration settings.
+- **Settings** contains the Study mode checkbox, Workout tracker toggle, and integration settings.
 - The Workout tracker shows only when the account setting `workoutTrackerEnabled` is true. The backend checks that setting for workout routes. Turning it off preserves saved sessions.
 - `GET/PUT /api/users/settings` supports partial updates for `studyMode`, `workoutTrackerEnabled`, `heightCm`, and `bodyWeightKg`. Preserve values omitted by older clients.
-- The workout theme control is **Settings → Appearance → Dark mode**. `lib/workout-theme.ts` uses the existing `workouts-theme` device preference. The workout module uses the system preference before a choice is stored.
+- Workouts uses the light theme on web and mobile, including on devices with a previously saved dark theme preference.
 - Habits supports backdated check-ins and date-sorted history. Study mode shows study-plan completion with progress percentage and the MCQ question. The ordinary reading and skill-practice answers and the gym attendance streak are preserved.
 
 ## Expenses
@@ -38,7 +38,7 @@
 - Start in `components/diet-tracker.tsx` for the review UI and in `../expense-tracker-backend/src/controllers/dietController.js` for image analysis. `src/routes/dietRoutes.js` mounts `/api/diet` and protects analysis, listing, and saving with authentication.
 - Take or choose a photo, run analysis, edit detected foods and portions, then approve the meal. The log stores approved entries with calories, protein, carbs, and fat. It does not persist the uploaded photo.
 - A readable restaurant or product nutrition panel supplies the four listed values for the same serving. The result appears as one editable row with a **from label** note. A food photo supplies a portion estimate. Keep those cases distinct when testing or describing accuracy.
-- OpenRouter runs on the backend with `OPENROUTER_KEY`. The default is `openai/gpt-4.1-mini`. `OPENROUTER_MODEL` can override it. The test account's free model and free router candidates failed under its existing data and structured-output settings. The backend requests structured output and provider `data_collection: "deny"`.
+- The backend uses Groq for photo analysis. Set `GROQ_API_KEY` on the backend. The default model is `qwen/qwen3.8-27b`. `GROQ_DIET_MODEL` can override it with a model that supports image input and JSON mode. The backend validates the result before it returns editable meal items. [Groq vision docs](https://console.groq.com/docs/vision)
 - Android’s `MainActivity.java` handles camera and gallery through the native picker and a scoped FileProvider. iOS has the camera usage string for its shared web frontend.
 
 ## Workouts
@@ -54,5 +54,8 @@
 - **Start workout** starts the elapsed clock. **Pause timer** pauses it, and **Finish workout** saves the elapsed time. Individual set check-offs use the plan's rest interval and show the time since the previous individually checked set for that exercise. The group checkbox clears its set timings and skips the rest countdown.
 - **Progress → Sets by muscle group** shows weekly planned and logged counts. It uses the split's exercise targets and substitutions, checked sets and device extras, and matching manual exercises. One compound set counts once for each target group. It flags groups with zero planned sets and shows groups with zero logged sets.
 - Each exercise card in **Plan** shows the best result from its most recent completed session before the selected day. The lookup uses the actual exercise, including substitutions, and uses the existing paged history and on-device extra sets. Strength results compare load first and reps second. Timed results show the longest set from that session.
+- **Swap exercise** on each card opens `components/workout-exercise-swap.tsx`. It lists the planned exercise and its catalog `alternatives`, including bodyweight options, with each option's PR. A swap applies to that date. The backend accepts only the planned exercise's `alternatives`. Add a swap by editing the catalog in `weeklyWorkoutPlan.json`, bundling its images, and using a muscle group known to `lib/workout-muscle-focus.ts`.
+- `lib/workout-records.ts` supplies PRs to the Plan cards, swap list, Log form, and Progress. It merges `GET /api/workouts/records?timed=1` with loaded workouts and device extras. Load ranks first, then reps. Timed exercises use the longest set. The earliest date wins a tie. Without `timed=1` the endpoint returns strength records only, for older clients. Exercises where the load is assistance, such as assisted pull-ups, do not fit this ranking.
+- The copy icon on an unchecked set copies the reps and load from the set above. **Copy last time** fills unchecked sets from the latest completed session of that exercise. Checked sets stay unchanged.
 - Each planned exercise has a bundled thumbnail and a larger preview under `public/workout-images/`. Keep the visible RepDB credit when changing the workout UI or assets. [RepDB source and license](https://huggingface.co/datasets/RepDB/exercise-dataset)
 - The exercise preview shows Start, Finish, and a muscle focus panel. `lib/workout-muscle-focus.ts` maps the selected exercise and its catalog muscle group to labeled anatomical illustrations bundled in `public/workout-images/muscles/`. Substitutions use the replacement exercise's mapping. [RepDB muscle illustrations](https://huggingface.co/datasets/RepDB/exercise-dataset/tree/main/images/muscles)

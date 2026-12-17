@@ -44,7 +44,12 @@ const focusByGroup: Readonly<Record<string, readonly Muscle[] | undefined>> = {
 const focusByExercise: Readonly<Record<string, readonly Muscle[] | undefined>> = {
   "close-grip-press": ["triceps-brachii", "pectoralis-major"],
   "seated-calf": ["soleus"],
+  "diamond-push-up": ["triceps-brachii", "pectoralis-major"],
+  "parallel-dip": ["triceps-brachii", "pectoralis-major"],
+  "chin-up": ["latissimus-dorsi", "biceps-brachii"],
+  "hip-flexor-stretch": ["hip-flexors"],
   walking: ["quadriceps", "gluteus-maximus"],
+  "outdoor-walk": ["quadriceps", "gluteus-maximus"],
   cycling: ["quadriceps"],
 };
 

@@ -46,21 +46,21 @@ export default function WeeklyWorkoutPlan({ measurements, initialDate, history, 
   return (
     <div className="space-y-5">
       <WorkoutMeasurements measurements={measurements} onSave={onMeasurementsChange} />
-      <section aria-labelledby="weekly-workout-heading" className="space-y-3 rounded-xl border border-gray-200 bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-900 sm:p-4">
+      <section aria-labelledby="weekly-workout-heading" className="space-y-3 rounded-xl border border-gray-200 bg-white px-3 py-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="weekly-workout-heading" className="text-lg font-semibold tracking-tight">Weekly split</h2>
-            <p className="text-xs text-gray-600 dark:text-slate-400">{displayDate(start)} – {displayDate(planDateOffset(start, 6))}</p>
+            <p className="text-xs text-gray-600">{displayDate(start)} – {displayDate(planDateOffset(start, 6))}</p>
           </div>
           <div className="flex items-center gap-0.5">
-            <Button type="button" variant="ghost" size="icon" aria-label="Previous week" className="dark:text-slate-200"
+            <Button type="button" variant="ghost" size="icon" aria-label="Previous week"
               onClick={() => setSelected(planDateOffset(selected, -7))}><ChevronLeft aria-hidden="true" /></Button>
-            <Button type="button" variant="ghost" className="px-2 text-xs dark:text-slate-200" onClick={() => setSelected(today)}>Today</Button>
-            <Button type="button" variant="ghost" size="icon" aria-label="Next week" className="dark:text-slate-200"
+            <Button type="button" variant="ghost" className="px-2 text-xs" onClick={() => setSelected(today)}>Today</Button>
+            <Button type="button" variant="ghost" size="icon" aria-label="Next week"
               onClick={() => setSelected(planDateOffset(selected, 7))}><ChevronRight aria-hidden="true" /></Button>
           </div>
         </div>
-        <p className="text-xs text-gray-600 dark:text-slate-400">Intermediate · Full gym · Hypertrophy and strength</p>
+        <p className="text-xs text-gray-600">Intermediate · Full gym · Hypertrophy and strength</p>
 
         {calendar ? (
           <>
@@ -74,44 +74,44 @@ export default function WeeklyWorkoutPlan({ measurements, initialDate, history, 
                     onClick={() => setSelected(date)}
                     className={cn(
                       "flex min-h-[104px] min-w-0 flex-col items-center gap-1 rounded-lg border px-0.5 py-2 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-tracker-deep sm:px-2",
-                      active ? "border-tracker-deep bg-tracker-mist text-tracker-deep dark:border-sky-400 dark:bg-sky-950 dark:text-sky-200"
-                        : "border-gray-200 text-gray-900 hover:bg-gray-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800",
+                      active ? "border-tracker-deep bg-tracker-mist text-tracker-deep"
+                        : "border-gray-200 text-gray-900 hover:bg-gray-50",
                       date === today && !active && "ring-1 ring-tracker-blue",
                     )}>
                     <span className="text-[10px] font-semibold sm:text-xs">{day.label.slice(0, 3)}</span>
                     <span className="text-base font-bold tabular-nums">{Number(date.slice(-2))}</span>
-                    <span className="flex flex-1 flex-col items-center justify-start text-[8px] leading-tight text-gray-700 dark:text-slate-300 sm:text-xs">
+                    <span className="flex flex-1 flex-col items-center justify-start text-[8px] leading-tight text-gray-700 sm:text-xs">
                       {day.title.split(" + ").map((muscle) => <span key={muscle}>{muscle}</span>)}
                     </span>
                     <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full",
-                      finished ? "bg-emerald-600 dark:bg-emerald-400" : started ? "bg-tracker-blue" : "bg-gray-300 dark:bg-slate-600")} />
+                      finished ? "bg-emerald-600" : started ? "bg-tracker-blue" : "bg-gray-300")} />
                   </button>
                 );
               })}
             </div>
-            <dl className="grid grid-cols-3 divide-x divide-gray-200 border-t pt-3 text-center dark:divide-slate-700 dark:border-slate-700">
-              <div><dt className="text-xs text-gray-600 dark:text-slate-400">Days finished</dt><dd className="text-lg font-bold tabular-nums">{daysDone}/7</dd></div>
-              <div><dt className="text-xs text-gray-600 dark:text-slate-400">Sets done</dt><dd className="text-lg font-bold tabular-nums">{setsDone}</dd></div>
-              <div><dt className="text-xs text-gray-600 dark:text-slate-400">Week progress</dt><dd className="text-lg font-bold tabular-nums">{percentage}%</dd></div>
+            <dl className="grid grid-cols-3 divide-x divide-gray-200 border-t pt-3 text-center">
+              <div><dt className="text-xs text-gray-600">Days finished</dt><dd className="text-lg font-bold tabular-nums">{daysDone}/7</dd></div>
+              <div><dt className="text-xs text-gray-600">Sets done</dt><dd className="text-lg font-bold tabular-nums">{setsDone}</dd></div>
+              <div><dt className="text-xs text-gray-600">Week progress</dt><dd className="text-lg font-bold tabular-nums">{percentage}%</dd></div>
             </dl>
             <div role="progressbar" aria-label="Weekly sets and timed activities completed"
               aria-valuemin={0} aria-valuenow={itemsDone} aria-valuemax={plannedItems}
-              className="h-1.5 overflow-hidden rounded-full bg-tracker-mist dark:bg-slate-800">
+              className="h-1.5 overflow-hidden rounded-full bg-tracker-mist">
               <div className="h-full rounded-full bg-tracker-blue motion-safe:transition-[width]"
                 style={{ width: `${(itemsDone / plannedItems) * 100}%` }} />
             </div>
             {cardioMinutes > 0 && (
-              <p className="text-center text-xs text-gray-600 dark:text-slate-300">
+              <p className="text-center text-xs text-gray-600">
                 Optional cardio · {formatWorkoutNumber(cardioMinutes)} min
               </p>
             )}
           </>
         ) : failed ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p role="alert" className="text-sm text-red-700 dark:text-red-300">Could not load the weekly workout plan.</p>
+            <p role="alert" className="text-sm text-red-700">Could not load the weekly workout plan.</p>
             <Button type="button" variant="outline" onClick={retry}>Retry</Button>
           </div>
-        ) : <p role="status" className="py-4 text-sm text-gray-600 dark:text-slate-400">Loading workout plan…</p>}
+        ) : <p role="status" className="py-4 text-sm text-gray-600">Loading workout plan…</p>}
       </section>
 
       {current && chosen && (
@@ -120,7 +120,7 @@ export default function WeeklyWorkoutPlan({ measurements, initialDate, history, 
           history={history} onHistoryChange={onHistoryChange} onDeviceFinish={refreshDeviceProgress} />
       )}
       {current && (
-        <p className="px-1 text-xs text-gray-600 dark:text-slate-400">
+        <p className="px-1 text-xs text-gray-600">
           <a href="https://repdb.co" rel="nofollow noopener noreferrer" target="_blank" className="underline underline-offset-2">
             Exercise data by RepDB (repdb.co)
           </a>
