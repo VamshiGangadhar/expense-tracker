@@ -1,27 +1,27 @@
 # Current state
 
-The shared web and mobile source was checked on 2026-12-14. The latest signed APK is v0.1.15. The Pixel installation was last verified on 2026-12-09.
+The website, backend, and signed APK were released from the same source on 2026-12-17. The latest signed APK is v0.1.16. The Pixel installation was last verified on 2026-12-09.
 
 | Area | Last verified state |
 | --- | --- |
 | Pixel 7 | My Tracker **v0.1.11** installed as an update. Android package `com.vamshigangadhar.expensetracker`, version code **12**. Verified with the package manager after installation. Temporary USB debugging was turned off and the Mac's ADB service was stopped. |
-| Signed APK | `android/app/build/outputs/apk/muscle-progress/My Tracker.apk` is **v0.1.15**, version code **16**. Its signing certificate matches v0.1.14. The filename and Android display name are **My Tracker**. The v0.1.14 APK is in `android/app/build/outputs/apk/water-tracker/`. |
-| Hosted backend | GitHub `main` at `37c22bf`. The production health endpoint returned HTTP 200 on 2026-12-14. Vercel reported a successful deployment on 2026-12-06. |
-| Hosted website | Vercel successfully deployed `6d294ee` on 2026-12-14. Production `/todo`, `/workouts`, and `/settings` returned HTTP 200. The release includes To-do, Trip, expense loading states, workout timers and extra sets, muscle group progress, and previous workout results. |
+| Signed APK | `android/app/build/outputs/apk/exercise-swaps/My Tracker.apk` is **v0.1.16**, version code **17**, built from `ca18235`. Its signing certificate matches v0.1.15. The filename and Android display name are **My Tracker**. The v0.1.15 APK is in `android/app/build/outputs/apk/muscle-progress/`. |
+| Hosted backend | Vercel deployed `4339356` on 2026-12-17. The health endpoint returned HTTP 200 and the records endpoint returned its expected sign-in guard. |
+| Hosted website | Vercel deployed `ca18235` on 2026-12-17. Production `/todo`, `/workouts`, `/diet`, and `/settings` returned HTTP 200, and a new swap image loaded. The release adds exercise swaps, PRs, set copy, and the light Workouts theme. |
 | Local servers | The user asked to stop both. Next.js and Express were stopped, and ports **3000** and **3004** had no listeners afterward. |
 | iOS | The shared frontend has an iOS Xcode wrapper. The last inspected project marketing version was **0.1.2**. Physical-device signing and an installation were outside the later Android releases. |
 
 ## Exercise swaps, PRs, and set copy verified on 2026-12-17
 
-- Local, uncommitted work in both repos. Every planned exercise has a **Swap exercise** list, and most include a bodyweight option. Plan cards show the PR and flag a new one. Sets can be copied from the set above or from the last session. The catalog has 44 new exercises and 83 new RepDB images.
+- Released to the website, backend, and v0.1.16 APK. Every planned exercise has a **Swap exercise** list, and most include a bodyweight option. Plan cards show the PR and flag a new one. Sets can be copied from the set above or from the last session. The catalog has 44 new exercises and 83 new RepDB images.
 - Lint, TypeScript, the web production build, and the mobile static export passed. The real backend code on a temporary MongoDB accepted all 173 swaps, rejected an invalid swap, and returned correct strength and timed records. A phone-width browser test passed for swap, PR, copy, finish, reload, timed sets, Progress, and Log.
-- Pending: commit, website and backend deployment, and a new APK. Deploy the website before the backend so the new images exist when the new swaps appear. Installed APKs show the new swaps after the backend deploys but have no pictures for them until they are updated.
+- Pending: installation on the Pixel, and a signed-in check in production. Older installed APKs list the new swaps without pictures.
 
 ## Local follow-up verified on 2026-12-14
 
 - The shared frontend removes the Workout dark-mode setting and uses the light theme. The web production build, mobile static export, and phone-width browser check passed. The browser check covered a dark system preference and a previously saved workout theme.
 - The backend uses Groq for Diet analysis in the working tree. Tests with mocked provider responses covered photo estimates, nutrition labels, invalid outputs, and the daily analysis limit. The browser test verified photo review and approval with an isolated API mock.
-- Live Groq analysis is pending a nonempty backend `GROQ_API_KEY`. The code changes are local. Website deployment and new mobile packages are pending.
+- The Groq code is deployed. Whether production has a nonempty `GROQ_API_KEY` in the backend Vercel project is unverified. Without it, photo analysis returns "not configured" and manual meals still work. The local backend `.env` has no key. A live Groq analysis is pending.
 
 ## v0.1.15 verification
 
